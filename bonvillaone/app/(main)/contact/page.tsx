@@ -1,29 +1,22 @@
-"use client";
 import { Mail, Phone, MapPin, Clock } from "lucide-react";
+import ContactForm from "@/components/localComponents/contactForm";
+import { blockValue, getSitePage } from "@/lib/queries";
 
-async function getContactContent() {
-  try {
-    const base = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
-    const r = await fetch(`${base}/api/site-content/contact`, {
-      next: { revalidate: 120 },
-    });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch {
-    return null;
-  }
-}
+// Server component (it was marked "use client", which made it fetch
+// localhost from the visitor's browser). Rendered per request so CMS edits
+// show up immediately.
+export const dynamic = "force-dynamic";
 
 function block(
-  content: { blocks?: { key: string; value: string }[] } | null,
+  content: Parameters<typeof blockValue>[0],
   key: string,
   fallback: string,
 ) {
-  return content?.blocks?.find((b) => b.key === key)?.value || fallback;
+  return blockValue(content, key) ?? fallback;
 }
 
 export default async function ContactPage() {
-  const content = await getContactContent();
+  const content = await getSitePage("contact");
 
   const email = block(content, "contact_email", "hello@bonvilla.com");
   const phone = block(content, "contact_phone", "+44 20 0000 0000");
@@ -126,59 +119,5 @@ export default async function ContactPage() {
         </a>
       </div>
     </div>
-  );
-}
-
-/* Client component for the form */
-function ContactForm() {
-  "use client";
-  // Static form — wire to your email provider / API route as needed
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        alert("Message sent! We'll be in touch shortly.");
-      }}
-    >
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label className="label-form">First Name</label>
-          <input className="input-field" placeholder="Jane" required />
-        </div>
-        <div>
-          <label className="label-form">Last Name</label>
-          <input className="input-field" placeholder="Smith" required />
-        </div>
-      </div>
-      <div>
-        <label className="label-form">Email</label>
-        <input
-          className="input-field"
-          type="email"
-          placeholder="jane@email.com"
-          required
-        />
-      </div>
-      <div>
-        <label className="label-form">Order Number (optional)</label>
-        <input className="input-field" placeholder="BON-XXXXX" />
-      </div>
-      <div>
-        <label className="label-form">Message</label>
-        <textarea
-          className="input-field resize-none"
-          rows={5}
-          placeholder="How can we help?"
-          required
-        />
-      </div>
-      <button type="submit" className="btn-primary w-full">
-        Send Message
-      </button>
-      <p className="font-body text-[10px] text-[--color-slate]/35 text-center">
-        We&apos;ll never share your data with third parties.
-      </p>
-    </form>
   );
 }

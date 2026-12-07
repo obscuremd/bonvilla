@@ -50,7 +50,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { uploadImages } from "@/lib/uploadImages";
+import { uploadFiles } from "@/lib/uploads";
 
 /* ── Types ── */
 type BlockType =
@@ -674,7 +674,7 @@ function PageEditorPanel({ pageSlug }: { pageSlug: string }) {
   }, [pageSlug]);
 
   async function handleUpload(files: File[]): Promise<string[]> {
-    const r = await uploadImages(files);
+    const r = await uploadFiles(files, { scope: "cms" });
     return r.message === "success" ? r.data : [];
   }
 

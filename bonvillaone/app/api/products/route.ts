@@ -36,3 +36,34 @@ export async function GET(req: NextRequest) {
     pages: Math.ceil(total / limit),
   });
 }
+
+// POST — create a product from the CMS (this handler had been deleted, so
+// every "Add product" failed with 405)
+export async function POST(req: NextRequest) {
+  await connectDB();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body.name !== "string" || !body.name.trim())
+    return NextResponse.json({ message: "Name is required" }, { status: 400 });
+
+  const base =
+    body.name
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "") || "product";
+  // Two products with the same name get "-2", "-3"... instead of a 500
+  let slug = base;
+  for (let n = 2; await Product.exists({ slug }); n++) slug = `${base}-${n}`;
+
+  try {
+    const product = await Product.create({ ...body, slug });
+    return NextResponse.json(product, { status: 201 });
+  } catch (err) {
+    if (err instanceof Error && err.name === "ValidationError")
+      return NextResponse.json({ message: err.message }, { status: 400 });
+    console.error("[products] create failed:", err);
+    return NextResponse.json({ message: "Could not save product" }, { status: 500 });
+  }
+}

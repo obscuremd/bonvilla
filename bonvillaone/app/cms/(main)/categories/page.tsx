@@ -22,7 +22,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { uploadImages } from "@/lib/uploadImages";
+import { uploadFiles } from "@/lib/uploads";
 
 interface Category {
   _id: string;
@@ -112,7 +112,7 @@ export default function CMSCategories() {
     if (!files.length) return;
     setUploading(true);
     try {
-      const r = await uploadImages(files);
+      const r = await uploadFiles(files, { scope: "cms" });
       if (r.message === "error") {
         setError("Image upload failed.");
         return;

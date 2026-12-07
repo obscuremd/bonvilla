@@ -1,23 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
-import {
-  Menu,
-  X,
-  ShoppingBag,
-  Search,
-  ChevronDown,
-  User,
-  LogOut,
-} from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
+import { IMAGERY } from "@/lib/imagery";
 import { AuthDialog } from "@/components/localComponents/AuthDialog";
+import Roll from "@/components/motion/Roll";
+import { whenIntroDone } from "@/components/motion/Intro";
 
 interface Category {
   _id: string;
   name: string;
   slug: string;
+  imageUrl?: string;
 }
 interface UserInfo {
   _id: string;
@@ -26,31 +23,73 @@ interface UserInfo {
   role: string;
   avatarUrl?: string;
 }
+type NavLink = { label: string; href: string };
+type Tone = "dark" | "light";
 
-const staticLinks = [
-  { label: "Bestsellers", href: "/bestsellers" },
-  { label: "About", href: "/about" },
+// Shown until links are added under CMS > Content > Header
+const defaultLinks: NavLink[] = [
+  { label: "New arrivals", href: "/shop?sort=new" },
+  { label: "Bestsellers", href: "/shop?sort=bestsellers" },
+  { label: "Our story", href: "/about" },
+  { label: "Contact", href: "/contact" },
 ];
 
+const IMAGE_POOL = [
+  IMAGERY.studio,
+  IMAGERY.lift,
+  IMAGERY.core,
+  IMAGERY.fabric,
+  IMAGERY.street,
+  IMAGERY.group,
+  IMAGERY.hero,
+];
+
+const socials = [
+  { href: "https://instagram.com", label: "Instagram" },
+  { href: "https://youtube.com", label: "YouTube" },
+  { href: "https://x.com", label: "X" },
+];
+
+const LOGO_MASK = 'url("/logo/BON%206.png") center / contain no-repeat';
+
+function Logo() {
+  return (
+    <span
+      role="img"
+      aria-label="Bonvilla"
+      className="block h-[18px] w-[80px] bg-current md:h-[21px] md:w-[94px]"
+      style={{ mask: LOGO_MASK, WebkitMask: LOGO_MASK }}
+    />
+  );
+}
+
 export default function Header() {
-  const [isOpen, setIsOpen] = useState(false);
+  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
-  const [shopOpen, setShopOpen] = useState(false);
+  const [tone, setTone] = useState<Tone>("dark");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [active, setActive] = useState(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [user, setUser] = useState<UserInfo | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [cartCount, setCartCount] = useState(0);
+  const [links, setLinks] = useState<NavLink[]>(defaultLinks);
 
-  useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", fn, { passive: true });
-    return () => window.removeEventListener("scroll", fn);
-  }, []);
+  const headerRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuTl = useRef<gsap.core.Timeline | null>(null);
 
+  /* ── data ── */
   useEffect(() => {
+    fetch("/api/nav-links?placement=header")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => {
+        if (Array.isArray(d) && d.length > 0) setLinks(d);
+      })
+      .catch(() => {});
     fetch("/api/categories")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((d) => setCategories(Array.isArray(d) ? d : []))
       .catch(() => {});
     fetch("/api/auth/me")
@@ -61,15 +100,145 @@ export default function Header() {
 
   useEffect(() => {
     const update = () => {
-      const cart = JSON.parse(localStorage.getItem("bon_cart") ?? "[]");
-      setCartCount(
-        cart.reduce((s: number, i: { quantity: number }) => s + i.quantity, 0),
-      );
+      try {
+        const cart = JSON.parse(localStorage.getItem("bon_cart") ?? "[]");
+        setCartCount(
+          cart.reduce((s: number, i: { quantity: number }) => s + i.quantity, 0),
+        );
+      } catch {
+        setCartCount(0);
+      }
     };
     update();
     window.addEventListener("bon_cart_update", update);
     return () => window.removeEventListener("bon_cart_update", update);
   }, []);
+
+  /* ── tone: match whichever section (data-theme) sits under the bar ── */
+  useEffect(() => {
+    let frame = 0;
+    const detect = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 40);
+      const stack = document.elementsFromPoint(window.innerWidth / 2, 36);
+      for (const el of stack) {
+        if (headerRef.current?.contains(el)) continue;
+        const themed = el.closest<HTMLElement>("[data-theme]");
+        if (themed) {
+          setTone(themed.dataset.theme === "light" ? "light" : "dark");
+          return;
+        }
+      }
+      setTone("dark");
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(detect);
+    };
+    schedule();
+    // Pages render after navigation: look again once they've painted
+    const late = setTimeout(schedule, 300);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(late);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [pathname]);
+
+  // Close the menu on navigation (adjusting state during render, not in an effect)
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setMenuOpen(false);
+  }
+
+  // ...and on Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  /* ── bar items settle in once the opening curtain lifts ── */
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      const items = headerRef.current?.querySelectorAll("[data-bar-item]");
+      if (!items?.length) return;
+      gsap.set(items, { autoAlpha: 0, y: -14 });
+      return whenIntroDone(() =>
+        gsap.to(items, {
+          autoAlpha: 1,
+          y: 0,
+          duration: 1.3,
+          stagger: 0.07,
+          delay: 0.5,
+          ease: "expo.out",
+          clearProps: "transform",
+        }),
+      );
+    },
+    { scope: headerRef },
+  );
+
+  /* ── full-screen menu ── */
+  const shopLinks: NavLink[] = [
+    { label: "Shop all", href: "/shop" },
+    ...categories.slice(0, 5).map((c) => ({ label: c.name, href: `/category/${c.slug}` })),
+  ];
+  const menuLinks = [...shopLinks, ...links];
+  const menuImages = menuLinks.map(
+    (l, i) =>
+      categories.find((c) => `/category/${c.slug}` === l.href)?.imageUrl ||
+      IMAGE_POOL[i % IMAGE_POOL.length],
+  );
+
+  useGSAP(
+    () => {
+      const el = menuRef.current;
+      if (!el) return;
+      menuTl.current = gsap
+        .timeline({ paused: true, defaults: { ease: "expo.out" } })
+        .set(el, { visibility: "visible" })
+        .fromTo(
+          el,
+          { clipPath: "inset(0% 0% 100% 0%)" },
+          { clipPath: "inset(0% 0% 0% 0%)", duration: 1.1, ease: "expo.inOut" },
+        )
+        .from(
+          el.querySelectorAll("[data-menu-link]"),
+          { yPercent: 115, duration: 1.3, stagger: 0.045 },
+          0.5,
+        )
+        .from(
+          el.querySelector("[data-menu-media]"),
+          { clipPath: "inset(100% 0% 0% 0%)", duration: 1.4, ease: "expo.inOut" },
+          0.35,
+        )
+        .from(
+          el.querySelectorAll("[data-menu-foot]"),
+          { autoAlpha: 0, y: 14, duration: 1.1, stagger: 0.05 },
+          0.8,
+        );
+    },
+    { dependencies: [menuLinks.length] },
+  );
+
+  useEffect(() => {
+    const tl = menuTl.current;
+    if (!tl) return;
+    if (menuOpen) {
+      document.body.style.overflow = "hidden";
+      tl.timeScale(1).play();
+    } else {
+      document.body.style.removeProperty("overflow");
+      tl.timeScale(1.7).reverse();
+    }
+  }, [menuOpen]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -78,235 +247,229 @@ export default function Header() {
   }
 
   function openAuth(mode: "login" | "register") {
+    setMenuOpen(false);
     setAuthMode(mode);
     setAuthOpen(true);
   }
 
+  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+  const shownTone: Tone = menuOpen ? "dark" : tone;
+
   return (
     <>
       <header
-        className={`sticky top-0 z-50 w-full transition-all duration-500 ${scrolled ? "bg-white/95 backdrop-blur-md shadow-sm border-b border-[rgba(244,214,164,0.3)]" : "bg-transparent"}`}
+        ref={headerRef}
+        className={cn(
+          "fixed inset-x-0 top-0 z-50 transition-colors duration-700 ease-[var(--ease-soft)]",
+          shownTone === "light" ? "text-ink" : "text-gold",
+        )}
       >
-        <div className="w-full flex justify-between items-center h-16 md:h-20">
-          <Link href="/">
-            <img
-              src="/logo/BON 4.png"
-              className="w-24 md:w-28"
-              alt="Bonvilla"
-            />
+        {/* Scrim: keeps the bar legible once content slides beneath it */}
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-x-0 top-0 h-[120px] bg-gradient-to-b to-transparent transition-opacity duration-700",
+            shownTone === "light" ? "from-gold/90 via-gold/50" : "from-ink/90 via-ink/50",
+            scrolled && !menuOpen ? "opacity-100" : "opacity-0",
+          )}
+        />
+
+        <div className="gutter relative grid h-[var(--header-h)] grid-cols-[1fr_auto_1fr] items-center">
+          {/* Left */}
+          <div className="flex items-center gap-7">
+            <button
+              type="button"
+              data-bar-item
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-controls="site-menu"
+              className="label-sm flex items-center gap-2.5"
+            >
+              <span className="relative block h-[7px] w-[14px]">
+                <span
+                  className={cn(
+                    "absolute left-0 top-0 h-px w-full bg-current transition-transform duration-700 ease-[var(--ease-ui)]",
+                    menuOpen && "translate-y-[3px] rotate-45",
+                  )}
+                />
+                <span
+                  className={cn(
+                    "absolute bottom-0 left-0 h-px bg-current transition-all duration-700 ease-[var(--ease-ui)]",
+                    menuOpen ? "w-full -translate-y-[3px] -rotate-45" : "w-[9px]",
+                  )}
+                />
+              </span>
+              <Roll>{menuOpen ? "Close" : "Menu"}</Roll>
+            </button>
+            <Link
+              href="/shop"
+              data-bar-item
+              className="label-sm hidden items-center gap-2 md:flex"
+            >
+              <Roll>Shop</Roll>
+              <span className={cn("pill-tag", shownTone === "light" && "bg-ink text-gold")}>
+                New
+              </span>
+            </Link>
+          </div>
+
+          {/* Centre */}
+          <Link href="/" aria-label="Bonvilla home" data-bar-item>
+            <Logo />
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1">
-            <div
-              className="relative"
-              onMouseEnter={() => setShopOpen(true)}
-              onMouseLeave={() => setShopOpen(false)}
-            >
-              <button className="nav-link flex items-center gap-1 px-4 py-2">
-                Shop{" "}
-                <ChevronDown
-                  size={12}
-                  className={`transition-transform duration-200 ${shopOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-              <AnimatePresence>
-                {shopOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ duration: 0.2 }}
-                    className="absolute top-full left-0 mt-1 bg-white border border-[rgba(244,214,164,0.4)] rounded-2xl shadow-xl p-2 min-w-[180px] z-50"
-                  >
-                    <Link
-                      href="/shop"
-                      className="block px-3 py-2.5 rounded-lg font-body text-sm text-[rgba(66,83,98,0.7)] hover:bg-[#faf8f5] hover:text-[#5b1619] transition-colors"
-                    >
-                      All Products
-                    </Link>
-                    <div className="my-1 divider-subtle" />
-                    {categories.map((cat) => (
-                      <Link
-                        key={cat._id}
-                        href={`/category/${cat.slug}`}
-                        className="block px-3 py-2.5 rounded-lg font-body text-sm text-[rgba(66,83,98,0.7)] hover:bg-[#faf8f5] hover:text-[#5b1619] transition-colors"
-                      >
-                        {cat.name}
-                      </Link>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-            {staticLinks.map((l) => (
-              <Link key={l.label} href={l.href} className="nav-link px-4 py-2">
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="hidden md:flex items-center gap-2">
-            <button className="w-9 h-9 flex items-center justify-center rounded-full text-[rgba(66,83,98,0.6)] hover:text-[#5b1619] hover:bg-[rgba(91,22,25,0.05)] transition-all">
-              <Search size={16} />
-            </button>
-            <Link href="/cart">
-              <button className="relative w-9 h-9 flex items-center justify-center rounded-full text-[rgba(66,83,98,0.6)] hover:text-[#5b1619] hover:bg-[rgba(91,22,25,0.05)] transition-all">
-                <ShoppingBag size={16} />
-                {cartCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#5b1619] text-white font-body font-bold text-[9px] flex items-center justify-center">
-                    {cartCount}
-                  </span>
-                )}
-              </button>
-            </Link>
-            <div className="w-px h-5 bg-[rgba(66,83,98,0.15)] mx-1" />
+          {/* Right */}
+          <div className="flex items-center justify-end gap-7">
             {user ? (
-              <div className="flex items-center gap-2">
-                {(user.role === "admin" || user.role === "super_admin") && (
-                  <Link href="/cms">
-                    <button className="btn-outline py-2 px-4 text-xs">
-                      CMS
-                    </button>
-                  </Link>
-                )}
-                <div className="relative group">
-                  <button className="flex items-center gap-2 font-body text-sm text-[rgba(66,83,98,0.7)] hover:text-[#5b1619] px-3 py-2 rounded-full hover:bg-[rgba(91,22,25,0.05)] transition-all">
-                    {user.avatarUrl ? (
-                      <img
-                        src={user.avatarUrl}
-                        alt=""
-                        className="w-7 h-7 rounded-full object-cover border-2 border-[rgba(244,214,164,0.4)]"
-                      />
-                    ) : (
-                      <User size={16} />
+              <div className="group relative hidden md:block" data-bar-item>
+                <button type="button" className="label-sm flex items-center gap-2">
+                  <Roll>{user.name.split(" ")[0]}</Roll>
+                  <span className="text-[9px] opacity-60">▾</span>
+                </button>
+                <div className="invisible absolute right-0 top-full pt-3 opacity-0 transition-all duration-500 ease-[var(--ease-ui)] group-hover:visible group-hover:opacity-100">
+                  <div className="card-frame min-w-[170px] p-2">
+                    {isAdmin && (
+                      <Link
+                        href="/cms"
+                        className="label-sm relative z-10 block rounded-md px-3 py-2 hover:bg-frame"
+                      >
+                        Open CMS
+                      </Link>
                     )}
-                    <span className="max-w-[80px] truncate">
-                      {user.name.split(" ")[0]}
-                    </span>
-                  </button>
-                  <div className="absolute right-0 top-full mt-1 hidden group-hover:block bg-white border border-[rgba(244,214,164,0.4)] rounded-xl shadow-xl p-2 min-w-[140px] z-50">
                     <button
+                      type="button"
                       onClick={logout}
-                      className="flex items-center gap-2 w-full px-3 py-2 rounded-lg font-body text-sm text-red-500 hover:bg-red-50 transition-colors"
+                      className="label-sm relative z-10 block w-full rounded-md px-3 py-2 text-left hover:bg-frame"
                     >
-                      <LogOut size={13} />
-                      Sign Out
+                      Sign out
                     </button>
                   </div>
                 </div>
               </div>
             ) : (
+              <button
+                type="button"
+                data-bar-item
+                onClick={() => openAuth("login")}
+                className="label-sm hidden md:block"
+              >
+                <Roll>Sign in</Roll>
+              </button>
+            )}
+            <Link href="/cart" data-bar-item className="label-sm flex items-center gap-1.5">
+              <Roll>Bag</Roll>
+              <span className="tabular-nums opacity-80">( {cartCount} )</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Full-screen menu */}
+      <div
+        id="site-menu"
+        ref={menuRef}
+        data-theme="dark"
+        className="invisible fixed inset-0 z-[45] flex flex-col pt-[var(--header-h)]"
+        style={{ clipPath: "inset(0% 0% 100% 0%)" }}
+        aria-hidden={!menuOpen}
+      >
+        <div className="gutter grid min-h-0 flex-1 gap-10 pb-6 pt-6 md:grid-cols-12 md:pt-10">
+          <nav
+            aria-label="Site"
+            data-lenis-prevent
+            className="min-h-0 overflow-y-auto md:col-span-7"
+          >
+            <ul>
+              {menuLinks.map((l, i) => (
+                <li key={l.href + l.label} className="overflow-hidden">
+                  <Link
+                    href={l.href}
+                    data-menu-link
+                    onMouseEnter={() => setActive(i)}
+                    onFocus={() => setActive(i)}
+                    onClick={() => setMenuOpen(false)}
+                    className="group flex items-start gap-4 py-[0.06em]"
+                  >
+                    <span className="label-sm mt-[0.6em] w-6 text-[11px] tabular-nums opacity-40">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span
+                      className={cn(
+                        "display text-[clamp(40px,6.2vw,92px)] leading-[1.02] transition-[opacity,transform] duration-700 ease-[var(--ease-ui)] group-hover:translate-x-3",
+                        active === i ? "opacity-100" : "opacity-45",
+                      )}
+                    >
+                      {l.label}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="hidden md:col-span-5 md:block">
+            <div
+              data-menu-media
+              className="card-frame relative ml-auto aspect-[4/5] max-h-[62vh] overflow-hidden"
+            >
+              {menuImages.map((src, i) => (
+                <img
+                  key={src + i}
+                  src={src}
+                  alt=""
+                  className={cn(
+                    "absolute inset-[5px] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-[7px] object-cover transition-[opacity,transform] duration-[1.2s] ease-[var(--ease-soft)]",
+                    active === i ? "scale-100 opacity-100" : "scale-[1.06] opacity-0",
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="gutter label-sm flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-gold/15 py-5">
+          <div className="flex gap-6" data-menu-foot>
+            {user ? (
               <>
-                <button
-                  onClick={() => openAuth("login")}
-                  className="btn-outline py-2 px-5 text-sm"
-                >
-                  Sign In
+                {isAdmin && (
+                  <Link href="/cms" className="opacity-70 hover:opacity-100">
+                    <Roll>Open CMS</Roll>
+                  </Link>
+                )}
+                <button type="button" onClick={logout} className="opacity-70 hover:opacity-100">
+                  <Roll>Sign out</Roll>
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={() => openAuth("login")}>
+                  <Roll>Sign in</Roll>
                 </button>
                 <button
+                  type="button"
                   onClick={() => openAuth("register")}
-                  className="btn-primary py-2 px-5 text-sm"
+                  className="opacity-70 hover:opacity-100"
                 >
-                  Join
+                  <Roll>Create an account</Roll>
                 </button>
               </>
             )}
           </div>
-
-          <div className="md:hidden flex items-center gap-2">
-            <Link href="/cart">
-              <button className="relative text-[#5b1619]">
-                <ShoppingBag size={18} />
-                {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#5b1619] text-white text-[9px] font-bold flex items-center justify-center">
-                    {cartCount}
-                  </span>
-                )}
-              </button>
-            </Link>
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="w-9 h-9 flex items-center justify-center rounded-full border border-[rgba(91,22,25,0.2)] text-[#5b1619]"
-            >
-              {isOpen ? <X size={18} /> : <Menu size={18} />}
-            </button>
+          <div className="flex gap-6" data-menu-foot>
+            {socials.map((s) => (
+              <a
+                key={s.label}
+                href={s.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="opacity-70 hover:opacity-100"
+              >
+                <Roll>{s.label}</Roll>
+              </a>
+            ))}
           </div>
         </div>
-
-        <AnimatePresence>
-          {isOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.28 }}
-              className="md:hidden overflow-hidden bg-white border-t border-[rgba(244,214,164,0.3)]"
-            >
-              <nav className="flex flex-col px-4 py-6 gap-1">
-                <Link
-                  href="/shop"
-                  onClick={() => setIsOpen(false)}
-                  className="block px-3 py-2.5 font-body text-sm text-[rgba(66,83,98,0.7)] hover:bg-[#faf8f5] rounded-xl"
-                >
-                  All Products
-                </Link>
-                {categories.map((cat) => (
-                  <Link
-                    key={cat._id}
-                    href={`/category/${cat.slug}`}
-                    onClick={() => setIsOpen(false)}
-                    className="block px-3 py-2.5 font-body text-sm text-[rgba(66,83,98,0.7)] hover:bg-[#faf8f5] rounded-xl"
-                  >
-                    {cat.name}
-                  </Link>
-                ))}
-                <div className="my-2 divider-subtle" />
-                {staticLinks.map((l) => (
-                  <Link
-                    key={l.label}
-                    href={l.href}
-                    onClick={() => setIsOpen(false)}
-                    className="block px-3 py-2.5 font-body text-sm text-[rgba(66,83,98,0.7)] hover:bg-[#faf8f5] rounded-xl"
-                  >
-                    {l.label}
-                  </Link>
-                ))}
-                <div className="flex gap-3 mt-4 pt-4 border-t border-[rgba(244,214,164,0.3)]">
-                  {user ? (
-                    <button
-                      onClick={logout}
-                      className="btn-outline w-full py-3 text-sm text-red-500 border-red-200"
-                    >
-                      Sign Out
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => {
-                          setIsOpen(false);
-                          openAuth("login");
-                        }}
-                        className="btn-outline flex-1 py-3 text-sm"
-                      >
-                        Sign In
-                      </button>
-                      <button
-                        onClick={() => {
-                          setIsOpen(false);
-                          openAuth("register");
-                        }}
-                        className="btn-primary flex-1 py-3 text-sm"
-                      >
-                        Join
-                      </button>
-                    </>
-                  )}
-                </div>
-              </nav>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
+      </div>
 
       <AuthDialog
         open={authOpen}

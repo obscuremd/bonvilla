@@ -5,36 +5,31 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB, User } from "@/models/model";
-import mongoose, { model, models, Schema, Document } from "mongoose";
 import bcrypt from "bcryptjs";
 import { SignJWT } from "jose";
-
-interface IOtpToken extends Document {
-  email: string;
-  otp: string;
-  expiresAt: Date;
-}
-const OtpSchema = new Schema<IOtpToken>({
-  email: String,
-  otp: String,
-  expiresAt: Date,
-});
-const OtpToken = models.OtpToken || model<IOtpToken>("OtpToken", OtpSchema);
+import { normalizeEmail, verifyOtp } from "@/lib/otp";
+import { isOwnUpload } from "@/lib/cloudinary";
 
 export async function POST(req: NextRequest) {
   await connectDB();
-  const { name, email, password, otp, avatarUrl } = await req.json();
+  const body = await req.json().catch(() => ({}));
+  const { name, password, otp, avatarUrl } = body;
 
-  if (!name || !email || !password || !otp) {
+  if (!name || typeof body.email !== "string" || !password || typeof otp !== "string") {
     return NextResponse.json(
       { error: "All fields are required" },
       { status: 400 },
     );
   }
+  const email = normalizeEmail(body.email);
 
-  // Check OTP
-  const token = await OtpToken.findOne({ email });
-  if (!token || token.otp !== otp || token.expiresAt < new Date()) {
+  // Only accept avatars uploaded to our own Cloudinary avatar folder
+  if (avatarUrl != null && (typeof avatarUrl !== "string" || !isOwnUpload(avatarUrl, "avatar"))) {
+    return NextResponse.json({ error: "Invalid avatar" }, { status: 400 });
+  }
+
+  // Check (and use up) the emailed code
+  if (!(await verifyOtp(email, otp, { consume: true }))) {
     return NextResponse.json(
       { error: "Invalid or expired code" },
       { status: 400 },
@@ -61,9 +56,6 @@ export async function POST(req: NextRequest) {
     avatarUrl: avatarUrl ?? null,
     isActive: true,
   });
-
-  // Delete OTP
-  await OtpToken.deleteOne({ email });
 
   // Issue JWT session token
   const sessionToken = await new SignJWT({

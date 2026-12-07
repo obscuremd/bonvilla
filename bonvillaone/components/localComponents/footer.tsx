@@ -1,154 +1,268 @@
-import Link from "next/link";
-import { Instagram, Youtube, Twitter } from "lucide-react";
+"use client";
 
-const footerLinks = {
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Feather, Lock, RotateCcw, Truck } from "lucide-react";
+import Arrow from "@/components/motion/Arrow";
+import Roll from "@/components/motion/Roll";
+import { useLenis } from "@/components/motion/SmoothScroll";
+import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
+
+type FooterLink = { label: string; href: string };
+
+const DEFAULT_TAGLINE = "Premium gymwear for women who move with purpose.";
+const DEFAULT_NEWS_HEADLINE = "Letters from Bonvilla";
+const DEFAULT_NEWS_BODY =
+  "One short note a month: new drops, training notes and early access. Nothing else.";
+
+// Shown until links are added under CMS > Content > Footer
+const defaultFooterLinks: Record<string, FooterLink[]> = {
   Shop: [
-    { label: "New Arrivals", href: "/shop/new" },
-    { label: "Leggings", href: "/shop/leggings" },
-    { label: "Matching Sets", href: "/shop/sets" },
-    { label: "Sports Bras", href: "/shop/sports-bras" },
-    { label: "Sale", href: "/shop/sale" },
+    { label: "New arrivals", href: "/shop?sort=new" },
+    { label: "Bestsellers", href: "/shop?sort=bestsellers" },
+    { label: "All products", href: "/shop" },
   ],
   Company: [
-    { label: "Our Story", href: "/about" },
+    { label: "Our story", href: "/about" },
     { label: "Sustainability", href: "/sustainability" },
-    { label: "Press", href: "/press" },
     { label: "Careers", href: "/careers" },
   ],
   Help: [
-    { label: "Size Guide", href: "/size-guide" },
-    { label: "Delivery & Returns", href: "/delivery" },
+    { label: "Size guide", href: "/size-guide" },
+    { label: "Delivery & returns", href: "/delivery" },
     { label: "FAQ", href: "/faq" },
-    { label: "Contact Us", href: "/contact" },
+    { label: "Contact us", href: "/contact" },
   ],
 };
 
-const socials = [
-  { icon: Instagram, href: "https://instagram.com", label: "Instagram" },
-  { icon: Youtube, href: "https://youtube.com", label: "YouTube" },
-  { icon: Twitter, href: "https://x.com", label: "X" },
+const COLUMNS: [placement: string, title: string][] = [
+  ["footer_shop", "Shop"],
+  ["footer_company", "Company"],
+  ["footer_help", "Help"],
 ];
 
+const FEATURES = [
+  {
+    Icon: Feather,
+    title: "Designed to move",
+    body: "Four-way stretch fabrics, tested through every rep, run and stretch.",
+  },
+  {
+    Icon: Truck,
+    title: "Free delivery over $50",
+    body: "Dispatched within 48 hours and tracked all the way to your door.",
+  },
+  {
+    Icon: RotateCcw,
+    title: "30-day returns",
+    body: "Not quite right? Send it back within thirty days, no questions asked.",
+  },
+  {
+    Icon: Lock,
+    title: "Secure checkout",
+    body: "Pay safely by card or Paystack. Your details never touch our servers.",
+  },
+];
+
+const socials = [
+  { href: "https://instagram.com", label: "Instagram" },
+  { href: "https://youtube.com", label: "YouTube" },
+  { href: "https://x.com", label: "X" },
+];
+
+const LOGO_MASK = 'url("/logo/BON%206.png") center / contain no-repeat';
+
+function blockFrom(page: unknown, key: string) {
+  const blocks = (page as { simpleBlocks?: { key: string; value?: string }[] } | null)
+    ?.simpleBlocks;
+  const value = blocks?.find((b) => b.key === key)?.value;
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
 export default function Footer() {
+  const [footerLinks, setFooterLinks] = useState(defaultFooterLinks);
+  const [tagline, setTagline] = useState(DEFAULT_TAGLINE);
+  const [news, setNews] = useState({ headline: DEFAULT_NEWS_HEADLINE, body: DEFAULT_NEWS_BODY });
+  const [email, setEmail] = useState("");
+  const [joined, setJoined] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  const lenis = useLenis();
+
+  useEffect(() => {
+    fetch("/api/nav-links")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((links: (FooterLink & { placement: string })[]) => {
+        if (!Array.isArray(links)) return;
+        // Each column shows its CMS links, or its defaults until it has some
+        setFooterLinks(
+          Object.fromEntries(
+            COLUMNS.map(([placement, title]) => {
+              const fromCms = links.filter((l) => l.placement === placement);
+              return [title, fromCms.length ? fromCms : defaultFooterLinks[title]];
+            }),
+          ),
+        );
+      })
+      .catch(() => {});
+    fetch("/api/site-pages/footer")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((page) => {
+        const value = blockFrom(page, "footer_tagline");
+        if (value) setTagline(value);
+      })
+      .catch(() => {});
+    // CMS: Home > newsletter_headline / newsletter_body
+    fetch("/api/site-pages/home")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((page) =>
+        setNews((n) => ({
+          headline: blockFrom(page, "newsletter_headline") ?? n.headline,
+          body: blockFrom(page, "newsletter_body") ?? n.body,
+        })),
+      )
+      .catch(() => {});
+  }, []);
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap.from("[data-foot-in]", {
+        y: 30,
+        autoAlpha: 0,
+        duration: 1.4,
+        stagger: 0.06,
+        ease: "expo.out",
+        scrollTrigger: { trigger: ref.current, start: "top 85%", once: true },
+      });
+    },
+    { scope: ref },
+  );
+
+  function toTop() {
+    if (lenis) lenis.scrollTo(0, { duration: 2.2 });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
-    <footer className="w-full border-t border-[#f4d6a4]/50">
-      <div className="pt-14 pb-8 px-5 md:px-14">
-        {/* Top section */}
-        <div className="flex flex-col lg:flex-row gap-12 lg:gap-20 pb-12 border-b border-[#425362]/8">
-          {/* Brand column */}
-          <div className="max-w-[240px] space-y-5 flex-shrink-0">
-            <div>
-              <p className="font-display text-2xl font-bold text-[#5b1619] tracking-tight">
-                Bonvilla
-              </p>
-              <div className="flex items-center gap-2 mt-1">
-                <div className="h-px w-5 bg-[#5b1619]/20" />
-                <span className="font-body text-[9px] tracking-[0.4em] uppercase text-[#425362]/40 font-medium">
-                  Elevated Activewear
-                </span>
-              </div>
-            </div>
+    <footer ref={ref} data-theme="dark" className="relative border-t border-gold/10">
+      {/* Promises */}
+      <ul className="gutter grid grid-cols-1 gap-10 py-16 text-center sm:grid-cols-2 md:py-20 lg:grid-cols-4">
+        {FEATURES.map(({ Icon, title, body }) => (
+          <li key={title} data-foot-in className="mx-auto max-w-[260px] space-y-2.5">
+            <Icon size={22} strokeWidth={1.1} className="mx-auto mb-4 opacity-90" />
+            <p className="label-sm">{title}</p>
+            <p className="para text-[13px] opacity-60">{body}</p>
+          </li>
+        ))}
+      </ul>
 
-            <p className="font-body text-sm text-[#425362]/55 leading-relaxed">
-              Premium gymwear designed to sculpt, support, and elevate your
-              everyday strength.
-            </p>
-
-            {/* Socials */}
-            <div className="flex gap-2">
-              {socials.map(({ icon: Icon, href, label }) => (
-                <Link
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={label}
-                  className="w-8 h-8 rounded-full border border-[#425362]/15 flex items-center justify-center text-[#425362]/45 hover:border-[#5b1619]/30 hover:text-[#5b1619] transition-all duration-200"
-                >
-                  <Icon size={14} />
-                </Link>
+      {/* Columns + newsletter */}
+      <div className="gutter relative grid grid-cols-2 border-t border-gold/10 md:grid-cols-12">
+        {Object.entries(footerLinks).map(([section, links]) => (
+          <div
+            key={section}
+            data-foot-in
+            className="space-y-5 border-gold/10 py-10 pr-6 md:col-span-2 md:border-r md:py-14 md:pl-6 md:first:pl-0"
+          >
+            <h4 className="label-sm">{section}</h4>
+            <ul className="space-y-2">
+              {links.map(({ label, href }) => (
+                <li key={label}>
+                  <Link
+                    href={href}
+                    className="para text-[13.5px] opacity-60 transition-opacity duration-500 hover:opacity-100"
+                  >
+                    <Roll>{label}</Roll>
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
+        ))}
 
-          {/* Link columns */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-10 flex-1">
-            {Object.entries(footerLinks).map(([section, links]) => (
-              <div key={section} className="space-y-4">
-                <h4 className="font-body text-[10px] tracking-[0.4em] uppercase text-[#425362]/40 font-semibold">
-                  {section}
-                </h4>
-                <ul className="space-y-2.5">
-                  {links.map(({ label, href }) => (
-                    <li key={label}>
-                      <Link
-                        href={href}
-                        className="font-body text-sm text-[#425362]/60 hover:text-[#5b1619] transition-colors duration-200"
-                      >
-                        {label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-
-          {/* Mini newsletter */}
-          <div className="flex-shrink-0 space-y-4 max-w-[210px]">
-            <div>
-              <h4 className="font-body text-[10px] tracking-[0.4em] uppercase text-[#425362]/40 font-semibold">
-                Get 10% Off
-              </h4>
-              <p className="font-body text-sm text-[#425362]/55 leading-relaxed mt-2">
-                Early access and exclusive offers — straight to your inbox.
-              </p>
-            </div>
-            <div className="space-y-2">
+        <div
+          data-foot-in
+          className="col-span-2 space-y-5 border-t border-gold/10 py-10 md:col-span-5 md:col-start-8 md:border-t-0 md:py-14"
+        >
+          <h4 className="label-sm">{news.headline}</h4>
+          <p className="para max-w-sm text-[13.5px] opacity-60">{news.body}</p>
+          {joined ? (
+            <p className="display pt-2 text-[28px]">Thank you. Talk soon.</p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (email.trim()) setJoined(true);
+              }}
+              className="relative max-w-md"
+            >
+              <label htmlFor="footer-email" className="sr-only">
+                Email address
+              </label>
               <input
+                id="footer-email"
                 type="email"
-                placeholder="your@email.com"
-                className="w-full bg-[#faf8f5] border border-[#425362]/12 rounded-full px-4 py-2.5 font-body text-xs text-[#425362] placeholder:text-[#425362]/30 outline-none focus:border-[#5b1619]/25 transition-colors"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Your email"
+                className="field-line"
               />
-              <button className="w-full bg-[#5b1619] hover:bg-[#4a1113] text-white font-body font-semibold text-xs py-2.5 rounded-full transition-all duration-300 hover:shadow-md hover:shadow-[#5b1619]/15">
-                Subscribe
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-8">
-          <p className="font-body text-xs text-[#425362]/35">
-            © 2025 Bonvilla. All rights reserved.
-          </p>
-
-          <div className="flex items-center gap-5">
-            {["Privacy Policy", "Terms of Service", "Cookie Policy"].map(
-              (item) => (
-                <Link
-                  key={item}
-                  href="#"
-                  className="font-body text-[11px] text-[#425362]/35 hover:text-[#5b1619] transition-colors duration-200"
-                >
-                  {item}
-                </Link>
-              ),
-            )}
-          </div>
-
-          {/* Payment method tags */}
-          <div className="flex items-center gap-1.5">
-            {["Visa", "MC", "PayPal", "Apple Pay"].map((p) => (
-              <span
-                key={p}
-                className="font-body text-[9px] font-semibold text-[#425362]/35 border border-[#425362]/12 rounded px-1.5 py-0.5 tracking-wide"
+              <button
+                type="submit"
+                aria-label="Subscribe"
+                className="arr-host absolute bottom-2 right-0 flex h-7 w-7 items-center justify-center"
               >
-                {p}
-              </span>
-            ))}
-          </div>
+                <Arrow dir="right" />
+              </button>
+            </form>
+          )}
         </div>
+
+        <button
+          type="button"
+          onClick={toTop}
+          aria-label="Back to top"
+          className="btn-circle absolute right-[var(--gutter)] top-0 hidden h-14 w-14 -translate-y-1/2 bg-ink md:inline-flex"
+        >
+          <span className="-rotate-90">
+            <Arrow dir="right" />
+          </span>
+        </button>
+      </div>
+
+      {/* Bottom line */}
+      <div className="gutter label-sm flex flex-col gap-5 border-t border-gold/10 py-6 text-[12px] md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/" aria-label="Bonvilla home">
+            <span
+              className="block h-[16px] w-[72px] bg-current"
+              style={{ mask: LOGO_MASK, WebkitMask: LOGO_MASK }}
+            />
+          </Link>
+          <span className="hidden h-3 w-px bg-gold/20 md:block" />
+          <span className="opacity-55">{tagline}</span>
+        </div>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 opacity-60">
+          {socials.map((s) => (
+            <a
+              key={s.label}
+              href={s.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:opacity-100"
+            >
+              <Roll>{s.label}</Roll>
+            </a>
+          ))}
+          <span className="hidden w-4 md:block" />
+          {["Privacy", "Terms", "Cookies"].map((item) => (
+            <Link key={item} href="#" className="hover:opacity-100">
+              <Roll>{item}</Roll>
+            </Link>
+          ))}
+        </div>
+        <p className="opacity-45">© {new Date().getFullYear()} Bonvilla</p>
       </div>
     </footer>
   );

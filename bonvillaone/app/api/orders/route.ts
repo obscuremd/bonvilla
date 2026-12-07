@@ -82,17 +82,19 @@ export async function POST(req: NextRequest) {
       orderConfirmationCustomer(emailPayload),
     ).catch(console.error);
   }
-  sendMail(
-    process.env.COMPANY_EMAIL ?? process.env.NEXT_PUBLIC_SMTP_USERNAME!,
-    `New Order: ${orderNumber}`,
-    orderConfirmationInternal({
-      orderNumber,
-      customerName,
-      customerEmail: customerEmail ?? "guest",
-      total: body.total,
-      items: body.items,
-    }),
-  ).catch(console.error);
+  if (process.env.COMPANY_EMAIL) {
+    sendMail(
+      process.env.COMPANY_EMAIL,
+      `New Order: ${orderNumber}`,
+      orderConfirmationInternal({
+        orderNumber,
+        customerName,
+        customerEmail: customerEmail ?? "guest",
+        total: body.total,
+        items: body.items,
+      }),
+    ).catch(console.error);
+  }
 
   return NextResponse.json(order, { status: 201 });
 }

@@ -2,13 +2,56 @@ import mongoose, { Schema, Document, Types, model, models } from "mongoose";
 
 /* ═══════════════════════════
    DATABASE CONNECTION
+   One shared connection per server process. The pending promise is cached
+   on globalThis so concurrent requests (and dev hot reloads) don't each
+   start their own connect; a failed attempt is cleared so the next request
+   retries instead of every query hanging until mongoose's buffer times out.
 ═══════════════════════════ */
-let isConnected = false;
+type ConnState = { promise: Promise<typeof mongoose> | null; listening: boolean };
+const g = globalThis as unknown as { __bonvillaMongo?: ConnState };
+const conn = (g.__bonvillaMongo ??= { promise: null, listening: false });
+
+/** Adds a likely cause to common connection errors. Never includes the URI. */
+function explain(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/bad auth|authentication failed/i.test(msg))
+    return `${msg} -> the username or password in MONGODB_URI is wrong (use the database user's password from Atlas > Database Access, with no < > around it)`;
+  if (/querySrv|ENOTFOUND|ENODATA|EBADNAME/i.test(msg))
+    return `${msg} -> the cluster host in MONGODB_URI can't be found`;
+  if (/Server selection timed out|ECONNREFUSED|ETIMEDOUT|IP.*whitelist|not authorized to access/i.test(msg))
+    return `${msg} -> the cluster can't be reached; check Atlas > Network Access allows this machine's IP`;
+  return msg;
+}
+
 export async function connectDB() {
-  if (isConnected) return;
-  if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI not set");
-  await mongoose.connect(process.env.MONGODB_URI);
-  isConnected = true;
+  if (mongoose.connection.readyState === 1) return mongoose;
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    console.error("[mongodb] MONGODB_URI is not set");
+    throw new Error("MONGODB_URI not set");
+  }
+
+  if (!conn.listening) {
+    conn.listening = true;
+    mongoose.connection.on("connected", () =>
+      console.log(`[mongodb] connected (database "${mongoose.connection.name}")`),
+    );
+    mongoose.connection.on("disconnected", () =>
+      console.warn("[mongodb] disconnected"),
+    );
+    mongoose.connection.on("error", (err) =>
+      console.error("[mongodb] connection error:", explain(err)),
+    );
+  }
+
+  conn.promise ??= mongoose
+    .connect(uri, { serverSelectionTimeoutMS: 8000 })
+    .catch((err) => {
+      conn.promise = null; // let the next request try again
+      console.error("[mongodb] could not connect:", explain(err));
+      throw err;
+    });
+  return conn.promise;
 }
 
 /* ═══════════════════════════
@@ -204,6 +247,7 @@ export interface IUser extends Document {
   name: string;
   role: "customer" | "admin" | "super_admin";
   passwordHash?: string;
+  avatarUrl?: string;
   provider?: string;
   wishlist: Types.ObjectId[];
   totalSpend: number;
@@ -237,6 +281,7 @@ const UserSchema = new Schema<IUser>(
       default: "customer",
     },
     passwordHash: { type: String, select: false },
+    avatarUrl: String, // was missing, so sign-up avatars were silently dropped
     provider: String,
     wishlist: [{ type: Schema.Types.ObjectId, ref: "Product" }],
     totalSpend: { type: Number, default: 0 },

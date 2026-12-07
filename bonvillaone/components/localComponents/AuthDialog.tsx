@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { uploadImages } from "@/lib/uploadImages";
+import { uploadFiles } from "@/lib/uploads";
 
 /* ── shared types ── */
 type AuthMode = "login" | "register" | "verify";
@@ -185,10 +185,14 @@ export function AuthDialog({
     try {
       // 1. Upload avatar
       setUploading(true);
-      const uploadResult = await uploadImages([avatarFile]);
+      const uploadResult = await uploadFiles([avatarFile], {
+        scope: "avatar",
+        email,
+        otp,
+      });
       setUploading(false);
       if (uploadResult.message === "error") {
-        setError("Avatar upload failed.");
+        setError(uploadResult.error ?? "Avatar upload failed.");
         return;
       }
       const avatarUrl = uploadResult.data[0];
