@@ -12,7 +12,8 @@ import nodemailer from "nodemailer";
 ════════════════════════════════════════ */
 const smtpPort = Number(process.env.SMTP_PORT ?? 587);
 
-let transporter: nodemailer.Transporter | null = null;
+// nodemailer 10 ships its own types and no longer exposes a `Transporter` type.
+let transporter: ReturnType<typeof nodemailer.createTransport> | null = null;
 function getTransporter() {
   if (transporter) return transporter;
   const { SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
