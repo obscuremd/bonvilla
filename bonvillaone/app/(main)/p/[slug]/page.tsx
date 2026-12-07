@@ -1,8 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getSitePage } from "@/lib/queries";
 
-const BASE = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+// Render on every request so CMS edits show up immediately.
+export const dynamic = "force-dynamic";
 
 /* ── Types matching our model ── */
 type BlockType =
@@ -31,15 +33,7 @@ interface SitePage {
 }
 
 async function getPage(slug: string): Promise<SitePage | null> {
-  try {
-    const r = await fetch(`${BASE()}/api/site-pages/${slug}`, {
-      next: { revalidate: 60 },
-    });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch {
-    return null;
-  }
+  return (await getSitePage(slug)) as SitePage | null;
 }
 
 export async function generateMetadata({

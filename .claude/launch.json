@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bonvillaone",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "bonvillaone", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}

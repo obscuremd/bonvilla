@@ -27,7 +27,8 @@ interface UserInfo {
   avatarUrl?: string;
 }
 
-const staticLinks = [
+// Shown until links are added under CMS > Content > Header
+const defaultLinks = [
   { label: "Bestsellers", href: "/bestsellers" },
   { label: "About", href: "/about" },
 ];
@@ -41,6 +42,16 @@ export default function Header() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [cartCount, setCartCount] = useState(0);
+  const [staticLinks, setStaticLinks] = useState(defaultLinks);
+
+  useEffect(() => {
+    fetch("/api/nav-links?placement=header")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => {
+        if (Array.isArray(d) && d.length > 0) setStaticLinks(d);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 20);

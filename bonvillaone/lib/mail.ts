@@ -1,29 +1,87 @@
 // lib/mail.ts
+// Server-only: importing this from a client component fails the build, so the
+// SMTP credentials can never end up in browser JavaScript.
+import "server-only";
 import nodemailer from "nodemailer";
 
-export const transporter = nodemailer.createTransport({
-  host: process.env.NEXT_PUBLIC_SMTP_HOST,
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.NEXT_PUBLIC_SMTP_USERNAME,
-    pass: process.env.NEXT_PUBLIC_SMTP_PASSWORD,
-  },
-});
+/* ════════════════════════════════════════
+   TRANSPORT
+   Credentials come from a transactional email provider (Resend, Postmark,
+   Brevo, SES...), never a personal mailbox. None of these variables may use
+   the NEXT_PUBLIC_ prefix.
+════════════════════════════════════════ */
+const smtpPort = Number(process.env.SMTP_PORT ?? 587);
 
-export async function sendMail(to: string, subject: string, htmlBody: string) {
-  await transporter.sendMail({
-    from: `"Bonvilla" <${process.env.NEXT_PUBLIC_SMTP_USERNAME}>`,
-    to,
-    subject,
-    html: wrapTemplate(htmlBody),
+let transporter: nodemailer.Transporter | null = null;
+function getTransporter() {
+  if (transporter) return transporter;
+  const { SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS)
+    throw new Error("SMTP_HOST, SMTP_USER and SMTP_PASS must be set");
+  transporter = nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: smtpPort,
+    secure: smtpPort === 465, // 465 = implicit TLS
+    requireTLS: smtpPort !== 465, // 587 = refuse to send if STARTTLS fails
+    auth: { user: SMTP_USER, pass: SMTP_PASS },
   });
+  return transporter;
+}
+
+export async function sendMail(to: string, subject: string, body: SafeHtml) {
+  const from = process.env.MAIL_FROM;
+  if (!from) throw new Error("MAIL_FROM must be set");
+  await getTransporter().sendMail({
+    from,
+    to,
+    subject: subject.replace(/[\r\n]+/g, " "),
+    html: wrapTemplate(body),
+  });
+}
+
+/* ════════════════════════════════════════
+   HTML ESCAPING
+   Every template below is built with html`...`, which escapes interpolated
+   values unless they are themselves html`...` fragments. Customer names,
+   addresses and product names therefore can't inject links or markup.
+════════════════════════════════════════ */
+export class SafeHtml {
+  constructor(readonly value: string) {}
+  toString() {
+    return this.value;
+  }
+}
+
+const ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+export function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
+}
+
+function renderValue(v: unknown): string {
+  if (v instanceof SafeHtml) return v.value;
+  if (Array.isArray(v)) return v.map(renderValue).join("");
+  if (v === null || v === undefined || v === false) return "";
+  return escapeHtml(String(v));
+}
+
+export function html(strings: TemplateStringsArray, ...values: unknown[]) {
+  let out = strings[0];
+  values.forEach((v, i) => {
+    out += renderValue(v) + strings[i + 1];
+  });
+  return new SafeHtml(out);
 }
 
 /* ════════════════════════════════════════
    BRAND WRAPPER — all emails share this shell
 ════════════════════════════════════════ */
-function wrapTemplate(body: string): string {
+function wrapTemplate(body: SafeHtml): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -68,9 +126,11 @@ function wrapTemplate(body: string): string {
 ════════════════════════════════════════ */
 
 // ── OTP verification ──
-export function otpEmail(name: string, otp: string): string {
-  return `
-    <p style="margin:0 0 6px;font-size:17px;font-weight:600;color:#425362;">Hi ${name},</p>
+// Deliberately takes no name: the person isn't registered yet, so anything
+// else in this email would be text a stranger chose.
+export function otpEmail(otp: string): SafeHtml {
+  return html`
+    <p style="margin:0 0 6px;font-size:17px;font-weight:600;color:#425362;">Hi there,</p>
     <p style="margin:0 0 24px;font-size:14px;color:rgba(66,83,98,0.7);line-height:1.7;">Here's your Bonvilla verification code. It expires in <strong>10 minutes</strong>.</p>
 
     <div style="background:#faf8f5;border:1px solid rgba(244,214,164,0.5);border-radius:12px;padding:28px;text-align:center;margin-bottom:24px;">
@@ -102,10 +162,9 @@ export function orderConfirmationCustomer(opts: {
     city: string;
     country: string;
   };
-}): string {
-  const itemRows = opts.items
-    .map(
-      (i) => `
+}): SafeHtml {
+  const itemRows = opts.items.map(
+    (i) => html`
     <tr>
       <td style="padding:10px 0;border-bottom:1px solid rgba(244,214,164,0.3);">
         <p style="margin:0;font-size:14px;font-weight:600;color:#425362;">${i.name}</p>
@@ -116,10 +175,9 @@ export function orderConfirmationCustomer(opts: {
       </td>
     </tr>
   `,
-    )
-    .join("");
+  );
 
-  return `
+  return html`
     <p style="margin:0 0 6px;font-size:17px;font-weight:600;color:#425362;">Hi ${opts.name},</p>
     <p style="margin:0 0 24px;font-size:14px;color:rgba(66,83,98,0.7);line-height:1.7;">Thank you for your order! We've received it and will begin processing shortly.</p>
 
@@ -158,8 +216,8 @@ export function orderConfirmationInternal(opts: {
   customerEmail: string;
   total: number;
   items: { name: string; quantity: number; size: string; color: string }[];
-}): string {
-  return `
+}): SafeHtml {
+  return html`
     <p style="margin:0 0 16px;font-size:16px;font-weight:600;color:#425362;">New order received!</p>
     <div style="background:#faf8f5;border:1px solid rgba(244,214,164,0.4);border-radius:10px;padding:16px 20px;margin-bottom:20px;">
       <p style="margin:0 0 8px;"><strong style="color:#5b1619;">${opts.orderNumber}</strong></p>
@@ -167,15 +225,13 @@ export function orderConfirmationInternal(opts: {
       <p style="margin:0;font-size:13px;color:#5b1619;font-weight:700;">Total: $${opts.total.toFixed(2)}</p>
     </div>
     <table width="100%" cellpadding="0" cellspacing="0">
-      ${opts.items
-        .map(
-          (i) => `
+      ${opts.items.map(
+        (i) => html`
         <tr><td style="padding:6px 0;border-bottom:1px solid rgba(244,214,164,0.25);font-size:13px;color:#425362;">
           ${i.name} — ${i.color} · ${i.size} × ${i.quantity}
         </td></tr>
       `,
-        )
-        .join("")}
+      )}
     </table>
     <p style="margin:20px 0 0;"><a href="https://bonvilla.com/cms/orders" style="background:#5b1619;color:#f4d6a4;text-decoration:none;padding:10px 24px;border-radius:99px;font-size:13px;font-weight:600;">View in CMS →</a></p>
   `;
@@ -187,7 +243,7 @@ export function orderStatusEmail(opts: {
   orderNumber: string;
   status: string;
   message?: string;
-}): string {
+}): SafeHtml {
   const statusMessages: Record<
     string,
     { label: string; emoji: string; body: string }
@@ -225,7 +281,7 @@ export function orderStatusEmail(opts: {
     body: opts.message ?? "",
   };
 
-  return `
+  return html`
     <p style="margin:0 0 6px;font-size:17px;font-weight:600;color:#425362;">Hi ${opts.name},</p>
     <p style="margin:0 0 24px;font-size:14px;color:rgba(66,83,98,0.7);">We have an update on your order.</p>
 
@@ -235,7 +291,7 @@ export function orderStatusEmail(opts: {
       <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:rgba(66,83,98,0.4);">${opts.orderNumber}</p>
     </div>
 
-    <p style="margin:0 0 24px;font-size:14px;color:rgba(66,83,98,0.7);line-height:1.7;">${info.body}${opts.message ? "<br/><br/>" + opts.message : ""}</p>
+    <p style="margin:0 0 24px;font-size:14px;color:rgba(66,83,98,0.7);line-height:1.7;">${info.body}${opts.message ? html`<br/><br/>${opts.message}` : ""}</p>
 
     <a href="https://bonvilla.com/orders" style="display:inline-block;background:#5b1619;color:#f4d6a4;text-decoration:none;padding:12px 28px;border-radius:99px;font-size:13px;font-weight:600;">View Order →</a>
   `;

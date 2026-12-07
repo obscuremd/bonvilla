@@ -1,7 +1,16 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Instagram, Youtube, Twitter } from "lucide-react";
 
-const footerLinks = {
+type FooterLink = { label: string; href: string };
+
+const DEFAULT_TAGLINE =
+  "Premium gymwear designed to sculpt, support, and elevate your everyday strength.";
+
+// Shown until links are added under CMS > Content > Footer
+const defaultFooterLinks: Record<string, FooterLink[]> = {
   Shop: [
     { label: "New Arrivals", href: "/shop/new" },
     { label: "Leggings", href: "/shop/leggings" },
@@ -29,7 +38,43 @@ const socials = [
   { icon: Twitter, href: "https://x.com", label: "X" },
 ];
 
+const COLUMNS: [placement: string, title: string][] = [
+  ["footer_shop", "Shop"],
+  ["footer_company", "Company"],
+  ["footer_help", "Help"],
+];
+
 export default function Footer() {
+  const [footerLinks, setFooterLinks] = useState(defaultFooterLinks);
+  const [tagline, setTagline] = useState(DEFAULT_TAGLINE);
+
+  useEffect(() => {
+    fetch("/api/nav-links")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((links: (FooterLink & { placement: string })[]) => {
+        if (!Array.isArray(links)) return;
+        // Each column shows its CMS links, or its defaults until it has some
+        setFooterLinks(
+          Object.fromEntries(
+            COLUMNS.map(([placement, title]) => {
+              const fromCms = links.filter((l) => l.placement === placement);
+              return [title, fromCms.length ? fromCms : defaultFooterLinks[title]];
+            }),
+          ),
+        );
+      })
+      .catch(() => {});
+    fetch("/api/site-pages/footer")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((page) => {
+        const value = page?.simpleBlocks?.find(
+          (b: { key: string }) => b.key === "footer_tagline",
+        )?.value;
+        if (typeof value === "string" && value.trim()) setTagline(value);
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <footer className="w-full border-t border-[#f4d6a4]/50">
       <div className="pt-14 pb-8 px-5 md:px-14">
@@ -50,8 +95,7 @@ export default function Footer() {
             </div>
 
             <p className="font-body text-sm text-[#425362]/55 leading-relaxed">
-              Premium gymwear designed to sculpt, support, and elevate your
-              everyday strength.
+              {tagline}
             </p>
 
             {/* Socials */}

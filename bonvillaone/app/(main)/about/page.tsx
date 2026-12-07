@@ -1,29 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
+import { blockValue, getSitePage } from "@/lib/queries";
 
-async function getAboutContent() {
-  try {
-    const base = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
-    const r = await fetch(`${base}/api/site-content/about`, {
-      next: { revalidate: 120 },
-    });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch {
-    return null;
-  }
-}
+// Render on every request so CMS edits show up immediately.
+export const dynamic = "force-dynamic";
 
 function block(
-  content: { blocks?: { key: string; value: string }[] } | null,
+  content: Parameters<typeof blockValue>[0],
   key: string,
   fallback: string,
 ) {
-  return content?.blocks?.find((b) => b.key === key)?.value || fallback;
+  return blockValue(content, key) ?? fallback;
 }
 
 export default async function AboutPage() {
-  const content = await getAboutContent();
+  const content = await getSitePage("about");
 
   const headline = block(content, "about_headline", "We Exist to Elevate.");
   const body = block(

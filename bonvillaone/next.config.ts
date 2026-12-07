@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
+        hostname: "res.cloudinary.com",
+      },
+      {
+        // Images uploaded before the move to Cloudinary
+        protocol: "https",
         hostname: "firebasestorage.googleapis.com",
       },
     ],

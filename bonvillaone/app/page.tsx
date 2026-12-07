@@ -8,67 +8,22 @@ import {
   NewsletterCTA,
   ReviewsStrip,
 } from "@/screens/HomeScreen/HomeCard";
+import {
+  blockValue as sb,
+  getCategories,
+  getProducts,
+  getSitePage,
+} from "@/lib/queries";
 
-const BASE = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-
-async function getProducts(sort = "-createdAt", limit = 12) {
-  try {
-    const r = await fetch(
-      `${BASE()}/api/products?limit=${limit}&sort=${sort}`,
-      {
-        next: { revalidate: 300 },
-      },
-    );
-    if (!r.ok) return [];
-    return (await r.json()).products ?? [];
-  } catch {
-    return [];
-  }
-}
-
-async function getCategories() {
-  try {
-    const r = await fetch(`${BASE()}/api/categories`, {
-      next: { revalidate: 600 },
-    });
-    if (!r.ok) return [];
-    return await r.json();
-  } catch {
-    return [];
-  }
-}
-
-// ← FIXED: now calls /api/site-pages/home (not /api/site-content/home)
-async function getHomePage() {
-  try {
-    const r = await fetch(`${BASE()}/api/site-pages/home`, {
-      next: { revalidate: 60 }, // short cache so CMS edits appear quickly
-    });
-    if (!r.ok) return null;
-    const result = await r.json();
-    console.log("homepage response: ", result);
-    return result;
-    // return await r.json();
-  } catch {
-    return null;
-  }
-}
-
-// Extract a value from simpleBlocks by key
-function sb(
-  page: { simpleBlocks?: { key: string; value: string }[] } | null,
-  key: string,
-  fallback = "",
-): string {
-  return page?.simpleBlocks?.find((b) => b.key === key)?.value ?? fallback;
-}
+// Render on every request so CMS edits show up immediately.
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const [trending, recommended, categories, homePage] = await Promise.all([
-    getProducts("-totalOrders", 10),
-    getProducts("-createdAt", 10),
+    getProducts({ sort: "-totalOrders", limit: 10 }),
+    getProducts({ sort: "-createdAt", limit: 10 }),
     getCategories(),
-    getHomePage(),
+    getSitePage("home"),
   ]);
 
   return (

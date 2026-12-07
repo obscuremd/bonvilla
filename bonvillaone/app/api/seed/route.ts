@@ -129,6 +129,74 @@ export async function POST(req: NextRequest) {
       blocks: [],
       published: true,
     },
+    {
+      slug: "about",
+      title: "About",
+      kind: "builtin",
+      simpleBlocks: [
+        {
+          key: "about_headline",
+          label: "Headline",
+          type: "text",
+          value: "We Exist to Elevate.",
+        },
+        {
+          key: "about_body",
+          label: "Story",
+          type: "richtext",
+          value:
+            "Bonvilla was born from a simple frustration — gymwear that looked beautiful but fell apart the moment you actually trained in it.\n\nWe set out to change that. Every piece we make starts with performance: 4-way stretch, squat-proof fabrics, seam placement that doesn't dig. Then we layer in the aesthetic — because you shouldn't have to choose.\n\nWe design for the woman who shows up. Whether that's 5am in a gym that's too cold, a yoga class at midday, or a walk that turns into a run. She deserves gear that moves with her.",
+        },
+        {
+          key: "about_image",
+          label: "Hero Image",
+          type: "image",
+          value: "",
+        },
+        {
+          key: "about_mission",
+          label: "Mission",
+          type: "text",
+          value: "To make women feel unstoppable — in the gym and beyond.",
+        },
+      ],
+      blocks: [],
+      published: true,
+    },
+    {
+      slug: "contact",
+      title: "Contact",
+      kind: "builtin",
+      simpleBlocks: [
+        {
+          key: "contact_email",
+          label: "Email",
+          type: "text",
+          value: "hello@bonvilla.com",
+        },
+        {
+          key: "contact_phone",
+          label: "Phone",
+          type: "text",
+          value: "+44 20 0000 0000",
+        },
+        {
+          key: "contact_address",
+          label: "Address",
+          type: "richtext",
+          value:
+            "Bonvilla Ltd\n12 Elmwood Studios\nLondon, EC1A 1BB\nUnited Kingdom",
+        },
+        {
+          key: "contact_hours",
+          label: "Opening Hours",
+          type: "text",
+          value: "Monday – Friday: 9am – 6pm GMT",
+        },
+      ],
+      blocks: [],
+      published: true,
+    },
   ];
 
   const results: string[] = [];

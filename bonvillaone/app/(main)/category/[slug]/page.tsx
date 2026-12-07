@@ -3,54 +3,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ProductCard from "@/components/localComponents/productCard";
 
-const BASE = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+import {
+  blockValue,
+  getCategoryBySlug,
+  getProducts,
+  getSitePage,
+} from "@/lib/queries";
 
-async function getCategory(slug: string) {
-  try {
-    const r = await fetch(`${BASE()}/api/categories?slug=${slug}`, {
-      next: { revalidate: 300 },
-    });
-    if (!r.ok) return null;
-    const cats = await r.json();
-    return Array.isArray(cats)
-      ? (cats.find((c: { slug: string }) => c.slug === slug) ?? null)
-      : null;
-  } catch {
-    return null;
-  }
-}
+// Render on every request so CMS edits show up immediately.
+export const dynamic = "force-dynamic";
 
-async function getCategoryProducts(categoryId: string) {
-  try {
-    const r = await fetch(
-      `${BASE()}/api/products?category=${categoryId}&limit=24`,
-      { next: { revalidate: 60 } },
-    );
-    if (!r.ok) return [];
-    return (await r.json()).products ?? [];
-  } catch {
-    return [];
-  }
-}
-
-async function getPageContent(slug: string) {
-  try {
-    const r = await fetch(`${BASE()}/api/site-pages/category_${slug}`, {
-      next: { revalidate: 60 },
-    });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch {
-    return null;
-  }
-}
+const getCategory = getCategoryBySlug;
+const getCategoryProducts = (categoryId: string) =>
+  getProducts({ categoryId, limit: 24 });
+const getPageContent = (slug: string) => getSitePage(`category_${slug}`);
 
 function getBlock(
-  content: { simpleBlocks?: { key: string; value: string }[] } | null,
+  content: Parameters<typeof blockValue>[0],
   key: string,
   fallback = "",
 ) {
-  return content?.simpleBlocks?.find((b) => b.key === key)?.value ?? fallback;
+  return blockValue(content, key) ?? fallback;
 }
 
 const HERO_FALLBACKS: Record<string, string> = {
@@ -260,9 +233,9 @@ export default async function CategoryPage({
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-5">
-            {products.map((p: Record<string, unknown>) => (
+            {products.map((p) => (
               <ProductCard
-                key={p._id as string}
+                key={p._id}
                 product={
                   p as unknown as Parameters<typeof ProductCard>[0]["product"]
                 }

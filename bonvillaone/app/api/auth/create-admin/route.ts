@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB, User } from "@/models/model";
 import bcrypt from "bcryptjs";
 import { requireAdmin } from "@/lib/session";
-import { sendMail } from "@/lib/mail";
+import { html, sendMail } from "@/lib/mail";
 
 export async function POST(req: NextRequest) {
   // Only super_admins can call this
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   await sendMail(
     email,
     "Your Bonvilla Admin Account",
-    `
+    html`
     <p style="font-size:16px;font-weight:600;color:#425362;margin:0 0 16px;">Welcome to the team, ${name}!</p>
     <p style="font-size:14px;color:rgba(66,83,98,0.7);margin:0 0 16px;">Your admin account has been created. Sign in with your company email and the temporary password you were given.</p>
     <a href="https://bonvilla.com/cms" style="display:inline-block;background:#5b1619;color:#f4d6a4;text-decoration:none;padding:12px 28px;border-radius:99px;font-size:13px;font-weight:600;">Access CMS →</a>

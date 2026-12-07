@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { uploadImages } from "@/lib/uploadImages";
+import { uploadFiles } from "@/lib/uploads";
 
 interface Category {
   _id: string;
@@ -144,7 +144,7 @@ export default function CMSProducts() {
     if (!files.length) return;
     setUploading(idx);
     try {
-      const r = await uploadImages(files);
+      const r = await uploadFiles(files, { scope: "cms" });
       if (r.message === "error") {
         setError(`Upload failed for variant ${idx + 1}`);
         return;
