@@ -21,7 +21,8 @@
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --font-sans: var(--font-body);
-  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-display);
+  --font-mono: var(--font-mono-dm);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -35,7 +36,27 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 }
+/* Brand palette as Tailwind colours: bg-ink, text-gold, border-crimson/20 ... */
+@theme {
+  --color-ink: #1b1009;
+  --color-ink-soft: #2a1b12;
+  --color-bone: #eadbc4;
+  --color-crimson: #5b1619;
+  --color-gold: #f4d6a4;
+  --color-frame: #feeac6;
+  --color-cream: #faf8f5;
+  --color-slate: #425362;
+  --font-script: var(--font-script-pinyon), cursive;
+}
 :root {
+  /* Motion: long, decelerating curves (mirrors EASE in lib/gsap.ts) */
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* UI micro-interactions (hover rolls, pills) and soft fades */
+  --ease-ui: cubic-bezier(0.625, 0.05, 0, 1);
+  --ease-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --gutter: clamp(16px, 2vw, 32px);
+  --header-h: 72px;
   --radius: 0.625rem;
   --color-crimson: #5b1619;
   --color-crimson-dk: #4a1113;
@@ -81,7 +102,7 @@
   }
   html {
     font-size: 16px;
-    scroll-behavior: smooth;
+    /* No scroll-behavior: smooth here: Lenis does the smoothing */
     -webkit-font-smoothing: antialiased;
   }
   body {
@@ -430,6 +451,379 @@
   }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
+  }
+}
+/* ═══════════════════════════════════════════
+   Storefront: espresso + peach, italic display,
+   quiet sans labels and slow, deliberate motion
+   ═══════════════════════════════════════════ */
+@layer components {
+  .store {
+    background: var(--color-ink);
+    color: var(--color-gold);
+  }
+  .store :is(h1, h2, h3, h4) {
+    color: inherit;
+  }
+  .store ::selection {
+    background: var(--color-gold);
+    color: var(--color-ink);
+  }
+  [data-theme="dark"] {
+    background-color: var(--color-ink);
+    color: var(--color-gold);
+  }
+  [data-theme="light"] {
+    background-color: var(--color-gold);
+    color: var(--color-ink);
+  }
+  [data-theme="light"] ::selection {
+    background: var(--color-ink);
+    color: var(--color-gold);
+  }
+
+  .gutter {
+    padding-left: var(--gutter);
+    padding-right: var(--gutter);
+  }
+
+  /* Type */
+  .label-sm,
+  .mono-label {
+    font-family: var(--font-body), system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    line-height: 1.3;
+  }
+  .display {
+    font-family: var(--font-display), Georgia, serif;
+    font-style: italic;
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    line-height: 0.92;
+  }
+  .script {
+    font-family: var(--font-script);
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+  .para {
+    font-size: 14px;
+    line-height: 1.55;
+    letter-spacing: -0.005em;
+  }
+  .indent-first {
+    text-indent: 4.5rem;
+  }
+
+  /* Pill buttons */
+  .btn-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    height: 44px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: var(--color-gold);
+    color: var(--color-ink);
+    font-family: var(--font-body), system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.6s var(--ease-ui),
+      color 0.6s var(--ease-ui),
+      box-shadow 0.6s var(--ease-ui),
+      transform 0.6s var(--ease-ui);
+  }
+  .btn-pill:hover {
+    background: var(--color-frame);
+  }
+  .btn-pill:active {
+    transform: scale(0.97);
+  }
+  .btn-pill:disabled,
+  .btn-pill[aria-disabled="true"] {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  .btn-pill--dark {
+    background: var(--color-ink);
+    color: var(--color-gold);
+  }
+  .btn-pill--dark:hover {
+    background: var(--color-ink-soft);
+  }
+  .btn-pill--ghost {
+    background: transparent;
+    color: inherit;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+  }
+  .btn-pill--ghost:hover {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .btn-pill--lg {
+    height: 52px;
+    padding: 0 28px;
+    font-size: 14px;
+  }
+
+  /* Round button with a diagonal arrow */
+  .btn-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    border-radius: 999px;
+    color: inherit;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+    transition:
+      background-color 0.6s var(--ease-ui),
+      color 0.6s var(--ease-ui),
+      box-shadow 0.6s var(--ease-ui);
+  }
+  .btn-circle:hover {
+    background: var(--color-gold);
+    color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-gold);
+  }
+  [data-theme="light"] .btn-circle:hover,
+  .btn-circle--on-light:hover {
+    background: var(--color-ink);
+    color: var(--color-gold);
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+
+  /* Arrow that exits top-right while a copy enters from bottom-left */
+  .arr {
+    position: relative;
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .arr > span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.7s var(--ease-ui);
+  }
+  .arr > span + span {
+    transform: translate(-110%, 110%);
+  }
+  .arr--down > span + span {
+    transform: translateY(-110%);
+  }
+
+  /* Per-letter roll: each letter carries its own copy as a text-shadow */
+  .roll {
+    display: inline-flex;
+    overflow: hidden;
+    line-height: 1.3;
+    white-space: pre;
+    vertical-align: top;
+  }
+  .roll-l {
+    display: inline-block;
+    text-shadow: 0 1.3em currentColor;
+    transition: transform 0.75s var(--ease-ui);
+    transition-delay: calc(var(--i, 0) * 16ms);
+  }
+
+  @media (hover: hover) {
+    :is(.roll-host, .btn-pill, .btn-circle, a, button):hover > .roll .roll-l,
+    :is(.roll-host, .btn-pill, .btn-circle, a, button):hover > * > .roll .roll-l {
+      transform: translateY(-1.3em);
+    }
+    :is(.arr-host, .btn-pill, .btn-circle):hover .arr > span:first-child {
+      transform: translate(110%, -110%);
+    }
+    :is(.arr-host, .btn-pill, .btn-circle):hover .arr--down > span:first-child {
+      transform: translateY(110%);
+    }
+    :is(.arr-host, .btn-pill, .btn-circle):hover .arr > span + span {
+      transform: translate(0, 0);
+    }
+  }
+  :is(.roll-host, .btn-pill, a, button):focus-visible .roll-l {
+    transform: translateY(-1.3em);
+  }
+
+  /* Underline that swipes out and back in */
+  .link-lux {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding-bottom: 3px;
+  }
+  .link-lux::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.45;
+  }
+  .link-lux:hover::after {
+    animation: underline-swipe 0.9s var(--ease-ui);
+  }
+  .link-lux--hover::after {
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.8s var(--ease-ui);
+  }
+  .link-lux--hover:hover::after {
+    animation: none;
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  /* Peach card with a thin inset frame */
+  .card-frame {
+    position: relative;
+    border-radius: 10px;
+    background: var(--color-gold);
+    color: var(--color-ink);
+    isolation: isolate;
+  }
+  .card-frame::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 1px solid var(--color-frame);
+    border-radius: 7px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .pill-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--color-gold);
+    color: var(--color-ink);
+    font-family: var(--font-body), system-ui, sans-serif;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* Underline-only field (newsletter, search) */
+  .field-line {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    padding: 0.7rem 2rem 0.7rem 0;
+    font-size: 14px;
+    color: inherit;
+    outline: none;
+    transition: border-color 0.5s var(--ease-ui);
+  }
+  .field-line::placeholder {
+    color: color-mix(in srgb, currentColor 50%, transparent);
+  }
+  .field-line:focus {
+    border-bottom-color: currentColor;
+  }
+
+  /* Film grain over the storefront */
+  .grain {
+    position: fixed;
+    inset: -50%;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.055;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  /* Masked lines from SplitText: room for descenders */
+  .split-line-mask,
+  .split-mask-line-mask {
+    padding-bottom: 0.12em;
+    margin-bottom: -0.12em;
+  }
+
+  /* Opening curtain: only shown when the <head> script sets data-intro="play" */
+  .intro-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    background: var(--color-ink);
+    color: var(--color-gold);
+    clip-path: inset(0% 0% 0% 0%);
+  }
+  html[data-intro="play"] .intro-curtain {
+    display: block;
+    /* failsafe if scripts never run */
+    animation: fade-away 0.6s linear 7s forwards;
+  }
+
+  /* Hero copy waits hidden for its intro animation (failsafe after 4s) */
+  [data-hero-pending] {
+    opacity: 0;
+    animation: fade-in 0.6s linear 4s forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-hero-pending] {
+    opacity: 1;
+    animation: none;
+  }
+  html[data-intro="play"] .intro-curtain {
+    display: none;
+  }
+  .roll-l,
+  .arr > span {
+    transition: none;
+  }
+}
+@keyframes underline-swipe {
+  0% {
+    transform: scaleX(1);
+    transform-origin: right;
+  }
+  45% {
+    transform: scaleX(0);
+    transform-origin: right;
+  }
+  46% {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  100% {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+}
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-away {
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 @keyframes marquee-scroll {

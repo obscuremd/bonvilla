@@ -1,0 +1,2 @@
+# Dependencies installed at the repo root by mistake (each app has its own)
+node_modules/

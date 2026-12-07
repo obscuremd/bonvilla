@@ -1,10 +1,15 @@
-import Image from "next/image";
-import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import ProductCard from "@/components/localComponents/productCard";
-
+import {
+  CatalogueGrid,
+  CatalogueHero,
+  CatalogueToolbar,
+  type SortKey,
+} from "@/components/localComponents/Catalogue";
+import Reveal from "@/components/motion/Reveal";
 import {
   blockValue,
+  getCategories,
   getCategoryBySlug,
   getProducts,
   getSitePage,
@@ -13,237 +18,104 @@ import {
 // Render on every request so CMS edits show up immediately.
 export const dynamic = "force-dynamic";
 
-const getCategory = getCategoryBySlug;
-const getCategoryProducts = (categoryId: string) =>
-  getProducts({ categoryId, limit: 24 });
-const getPageContent = (slug: string) => getSitePage(`category_${slug}`);
-
-function getBlock(
-  content: Parameters<typeof blockValue>[0],
-  key: string,
-  fallback = "",
-) {
-  return blockValue(content, key) ?? fallback;
-}
+const SORTS: Record<SortKey, string> = {
+  new: "-createdAt",
+  bestsellers: "-totalOrders",
+  "price-asc": "discountedPrice",
+  "price-desc": "-discountedPrice",
+};
 
 const HERO_FALLBACKS: Record<string, string> = {
   leggings:
-    "https://images.unsplash.com/photo-1506629082955-511b1aa562c8?w=1200&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1506629082955-511b1aa562c8?w=2000&auto=format&fit=crop&q=80",
   "sports-bras":
-    "https://images.unsplash.com/photo-1594381898411-846e7d193883?w=1200&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1594381898411-846e7d193883?w=2000&auto=format&fit=crop&q=80",
   default:
-    "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=1200&auto=format&fit=crop&q=80",
+    "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=2000&auto=format&fit=crop&q=80",
 };
+
+type Params = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { slug } = await params;
+  const category = await getCategoryBySlug(slug);
+  return category
+    ? { title: `${category.name} — Bonvilla`, description: category.description }
+    : { title: "Bonvilla" };
+}
 
 export default async function CategoryPage({
   params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
-  const [category, pageContent] = await Promise.all([
-    getCategory(slug),
-    getPageContent(slug),
+  searchParams,
+}: Params & { searchParams: Promise<{ sort?: string }> }) {
+  const [{ slug }, { sort: requested }] = await Promise.all([params, searchParams]);
+  const sort: SortKey = requested && requested in SORTS ? (requested as SortKey) : "new";
+
+  const [category, content, categories] = await Promise.all([
+    getCategoryBySlug(slug),
+    getSitePage(`category_${slug}`),
+    getCategories(),
   ]);
   if (!category) notFound();
 
-  const products = await getCategoryProducts(category._id);
+  const products = await getProducts({ categoryId: category._id, sort: SORTS[sort], limit: 60 });
 
-  /* ── Content from CMS, with graceful fallbacks ── */
-  const heroImages: string[] =
-    (category.heroImages ?? []).length > 0
-      ? category.heroImages
-      : [HERO_FALLBACKS[slug] ?? HERO_FALLBACKS.default];
-
-  const heroHeading = getBlock(pageContent, "hero_heading", category.name);
-  const heroSub = getBlock(
-    pageContent,
+  /* ── Content from CMS (page "category_<slug>"), with fallbacks ── */
+  const block = (key: string, fallback: string) => blockValue(content, key) ?? fallback;
+  const heroImages = category.heroImages?.length
+    ? category.heroImages
+    : [category.imageUrl || HERO_FALLBACKS[slug] || HERO_FALLBACKS.default];
+  const heading = block("hero_heading", category.name);
+  const sub = block(
     "hero_sub",
-    category.description ??
-      `Explore our ${category.name} collection — designed to sculpt, support and elevate.`,
+    category.description ||
+      `Our ${category.name.toLowerCase()}, designed to sculpt, support and elevate.`,
   );
-  const bodyTitle = getBlock(
-    pageContent,
-    "body_title",
-    `The ${category.name} Edit`,
-  );
-  const bodyText = getBlock(
-    pageContent,
+  const bodyTitle = block("body_title", `The ${category.name} edit`);
+  const bodyText = block(
     "body_text",
-    `Each piece in our ${category.name} range is crafted from premium 4-way stretch fabric, engineered for performance and designed to look effortlessly refined.`,
+    `Each piece in our ${category.name.toLowerCase()} range is cut from premium four-way stretch fabric, engineered for performance and finished to look effortlessly refined.`,
   );
-  const features = [
-    {
-      title: getBlock(pageContent, "feature_1_title", "4-way Stretch"),
-      sub: getBlock(pageContent, "feature_1_sub", "Moves with you"),
-    },
-    {
-      title: getBlock(pageContent, "feature_2_title", "Shape Retention"),
-      sub: getBlock(pageContent, "feature_2_sub", "Wash after wash"),
-    },
-    {
-      title: getBlock(pageContent, "feature_3_title", "Squat-Proof"),
-      sub: getBlock(pageContent, "feature_3_sub", "Engineered to perform"),
-    },
-  ];
-
-  const isCarousel = heroImages.length > 1;
+  const features = [1, 2, 3].map((n, i) => ({
+    title: block(`feature_${n}_title`, ["4-way stretch", "Shape retention", "Squat-proof"][i]),
+    sub: block(`feature_${n}_sub`, ["Moves with you", "Wash after wash", "Engineered to perform"][i]),
+  }));
 
   return (
-    <div className="space-y-20 md:space-y-28">
-      {/* ── Hero — static or carousel ── */}
-      <section className="relative w-full min-h-[55vh] flex items-end rounded-3xl overflow-hidden shadow-2xl shadow-[rgba(91,22,25,0.15)]">
-        {isCarousel ? (
-          /* CSS-only carousel */
-          <div className="absolute inset-0">
-            {heroImages.map((src, i) => (
-              <div
-                key={i}
-                className="absolute inset-0"
-                style={{
-                  animation: `categorySlide ${heroImages.length * 5}s ${i * 5}s infinite`,
-                  opacity: i === 0 ? 1 : 0,
-                }}
-              >
-                <Image
-                  src={src}
-                  alt=""
-                  fill
-                  className="object-cover object-center"
-                  priority={i === 0}
-                />
-              </div>
-            ))}
-            <style>{`
-              @keyframes categorySlide {
-                0%, ${Math.floor(100 / heroImages.length) - 5}% { opacity: 1; }
-                ${Math.floor(100 / heroImages.length)}%, 100%  { opacity: 0; }
-              }
-            `}</style>
-            {/* Slide dots */}
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex gap-2">
-              {heroImages.map((_, i) => (
-                <div
-                  key={i}
-                  className={`rounded-full bg-white/60 ${i === 0 ? "w-4 h-1.5" : "w-1.5 h-1.5"}`}
-                />
-              ))}
-            </div>
-          </div>
-        ) : (
-          <Image
-            src={heroImages[0]}
-            alt={heroHeading}
-            fill
-            className="object-cover object-center"
-            priority
-          />
-        )}
+    <>
+      <CatalogueHero title={heading} eyebrow="Category" intro={sub} images={heroImages} />
+      <CatalogueToolbar
+        count={products.length}
+        categories={categories.map((c) => ({ name: c.name, slug: c.slug }))}
+        activeSlug={slug}
+        sort={sort}
+        basePath={`/category/${slug}`}
+      />
+      <CatalogueGrid products={products} />
 
-        <div className="absolute inset-0 bg-gradient-to-t from-[rgba(91,22,25,0.75)] via-[rgba(91,22,25,0.2)] to-transparent" />
-
-        <div className="relative z-10 p-8 md:p-14 space-y-4 max-w-2xl">
-          {/* Breadcrumb */}
-          <nav className="flex items-center gap-2 font-body text-[11px] tracking-[0.15em] uppercase text-[rgba(244,214,164,0.6)]">
-            <Link href="/" className="hover:text-[#f4d6a4] transition-colors">
-              Home
-            </Link>
-            <span>/</span>
-            <Link
-              href="/shop"
-              className="hover:text-[#f4d6a4] transition-colors"
-            >
-              Shop
-            </Link>
-            <span>/</span>
-            <span className="text-[#f4d6a4]">{category.name}</span>
-          </nav>
-          <h1 className="font-display text-5xl md:text-7xl font-bold text-white leading-[0.92]">
-            {heroHeading}
-          </h1>
-          <p className="font-body text-sm md:text-base text-white/65 leading-relaxed max-w-md">
-            {heroSub}
-          </p>
-          <div className="flex items-center gap-3 pt-1">
-            <div className="h-px w-6 bg-[rgba(244,214,164,0.5)]" />
-            <span className="font-body text-[10px] tracking-[0.3em] uppercase text-[rgba(244,214,164,0.6)]">
-              {products.length} styles
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Body editorial ── */}
-      <section className="grid md:grid-cols-2 gap-10 items-center">
-        <div className="space-y-5">
-          <span className="section-label">The Collection</span>
-          <h2 className="font-display text-3xl md:text-4xl font-bold">
+      {/* The edit: CMS body_title, body_text, feature_N_title/sub */}
+      <section data-theme="light" className="gutter py-24 md:py-36">
+        <Reveal className="grid gap-12 md:grid-cols-12">
+          <h2 data-reveal className="display text-[clamp(48px,6vw,104px)] md:col-span-6">
             {bodyTitle}
           </h2>
-          <p className="font-body text-base text-[rgba(66,83,98,0.65)] leading-relaxed">
+          <p
+            data-reveal
+            className="para indent-first self-end text-[15px] md:col-span-5 md:col-start-8 md:text-[16px]"
+          >
             {bodyText}
           </p>
-          <div className="flex gap-6 pt-2">
-            {features.map(({ title, sub }) => (
-              <div key={title}>
-                <p className="font-body text-xs font-bold text-[#5b1619]">
-                  {title}
-                </p>
-                <p className="font-body text-[11px] text-[rgba(66,83,98,0.5)] mt-0.5">
-                  {sub}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="relative h-[320px] md:h-[400px] rounded-2xl overflow-hidden ring-1 ring-[rgba(244,214,164,0.2)]">
-          <Image
-            src={heroImages[0]}
-            alt={heroHeading}
-            fill
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[rgba(91,22,25,0.3)] to-transparent" />
-        </div>
+        </Reveal>
+        <Reveal className="mt-16 grid gap-px overflow-hidden rounded-[10px] bg-ink/10 sm:grid-cols-3 md:mt-24">
+          {features.map((f, i) => (
+            <div key={i} data-reveal className="space-y-2 bg-gold p-6 md:p-8">
+              <p className="label-sm tabular-nums opacity-50">{String(i + 1).padStart(2, "0")}</p>
+              <p className="display text-[34px] leading-none">{f.title}</p>
+              <p className="label-sm opacity-60">{f.sub}</p>
+            </div>
+          ))}
+        </Reveal>
       </section>
-
-      {/* ── Products grid ── */}
-      <section className="space-y-6">
-        <div className="flex items-end justify-between">
-          <div className="space-y-2">
-            <span className="section-label">{category.name}</span>
-            <h2 className="font-display text-3xl md:text-4xl font-bold">
-              Shop the Collection
-            </h2>
-          </div>
-          <p className="font-body text-sm text-[rgba(66,83,98,0.4)]">
-            {products.length} products
-          </p>
-        </div>
-        <div className="divider-gold" />
-
-        {products.length === 0 ? (
-          <div className="text-center py-24 space-y-3">
-            <p className="font-display text-2xl text-[rgba(91,22,25,0.3)]">
-              No products yet
-            </p>
-            <p className="font-body text-sm text-[rgba(66,83,98,0.5)]">
-              Check back soon — new drops on their way.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-5">
-            {products.map((p) => (
-              <ProductCard
-                key={p._id}
-                product={
-                  p as unknown as Parameters<typeof ProductCard>[0]["product"]
-                }
-              />
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
+    </>
   );
 }

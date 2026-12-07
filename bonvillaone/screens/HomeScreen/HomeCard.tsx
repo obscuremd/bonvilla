@@ -1,449 +1,505 @@
 "use client";
 
-import { motion } from "framer-motion";
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, Zap, Repeat2, Leaf, Star } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import ProductCard from "@/components/localComponents/productCard";
+import Arrow from "@/components/motion/Arrow";
+import ParallaxImage from "@/components/motion/ParallaxImage";
+import Roll from "@/components/motion/Roll";
+import ScrubText from "@/components/motion/ScrubText";
+import SplitHeading from "@/components/motion/SplitHeading";
+import { gsap, prefersReducedMotion, SplitText, useGSAP } from "@/lib/gsap";
+import { IMAGERY } from "@/lib/imagery";
 
-/* ── shared type ── */
 interface Category {
   _id: string;
   name: string;
   slug: string;
+  description?: string;
   imageUrl?: string;
-}
-
-const FALLBACK_IMAGES = [
-  "https://images.unsplash.com/photo-1506629082955-511b1aa562c8?w=400&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1594381898411-846e7d193883?w=400&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1518310383802-640c2de311b2?w=400&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1599058945522-28d584b6f0ff?w=400&auto=format&fit=crop&q=70",
-  "https://images.unsplash.com/photo-1607962837359-5e7e89f86776?w=400&auto=format&fit=crop&q=70",
-];
-
-/* ══════════════════════════════
-   CATEGORY STRIP
-══════════════════════════════ */
-export function CategoryStrip({ categories = [] }: { categories: Category[] }) {
-  const display = categories.slice(0, 6);
-  return (
-    <section className="w-full space-y-6">
-      <div className="flex items-end justify-between">
-        <div className="space-y-2">
-          <span className="section-label">Browse by Category</span>
-          <h2 className="font-display text-3xl md:text-4xl font-bold text-[#5b1619]">
-            Shop the Range
-          </h2>
-        </div>
-        <Link href="/shop">
-          <button className="btn-ghost hidden sm:flex text-sm">
-            All Categories →
-          </button>
-        </Link>
-      </div>
-      <div className="divider-gold" />
-      {display.length === 0 ? (
-        <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-          {FALLBACK_IMAGES.map((_, i) => (
-            <div
-              key={i}
-              className="aspect-square rounded-2xl bg-[#faf8f5] animate-pulse"
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-          {display.map((cat, i) => (
-            <motion.div
-              key={cat._id}
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{
-                duration: 0.5,
-                delay: i * 0.07,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-            >
-              <Link href={`/category/${cat.slug}`} className="block group">
-                <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#faf8f5] shadow-sm ring-1 ring-[rgba(244,214,164,0.2)]">
-                  <Image
-                    src={
-                      cat.imageUrl ??
-                      FALLBACK_IMAGES[i % FALLBACK_IMAGES.length]
-                    }
-                    alt={cat.name}
-                    fill
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[rgba(91,22,25,0.7)] via-[rgba(91,22,25,0.1)] to-transparent transition-opacity duration-300 group-hover:from-[rgba(91,22,25,0.8)]" />
-                  <div className="absolute bottom-0 left-0 right-0 p-2.5 md:p-3">
-                    <p className="font-body text-[11px] md:text-xs font-bold text-white leading-tight">
-                      {cat.name}
-                    </p>
-                  </div>
-                </div>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
+  heroImages?: string[];
 }
 
 /* ══════════════════════════════
-   BRAND PILLARS
-   Now accepts optional CMS props.
-   Falls back to hardcoded defaults if props are empty strings.
+   STORY — peach interlude with a swash initial
 ══════════════════════════════ */
-interface BrandPillarsProps {
-  pillar1Title?: string;
-  pillar1Body?: string;
-  pillar2Title?: string;
-  pillar2Body?: string;
-  pillar3Title?: string;
-  pillar3Body?: string;
-  pillar4Title?: string;
-  pillar4Body?: string;
-}
-
-const PILLAR_ICONS = [Zap, Repeat2, Leaf, Star];
-const PILLAR_DEFAULTS = [
-  {
-    title: "Performance Fabric",
-    body: "4-way stretch knit engineered to move with your body, not against it.",
-  },
-  {
-    title: "Shape Retention",
-    body: "Washes 200+ times without losing compression or colour intensity.",
-  },
-  {
-    title: "Sustainably Made",
-    body: "Crafted from recycled fibres with a commitment to ethical production.",
-  },
-  {
-    title: "Loved by Thousands",
-    body: "98% of customers say they'd buy again — and bring a friend.",
-  },
-];
-
-export function BrandPillars({
-  pillar1Title,
-  pillar1Body,
-  pillar2Title,
-  pillar2Body,
-  pillar3Title,
-  pillar3Body,
-  pillar4Title,
-  pillar4Body,
-}: BrandPillarsProps = {}) {
-  // Merge CMS values over defaults (only override if non-empty)
-  const pillars = [
-    {
-      title: pillar1Title || PILLAR_DEFAULTS[0].title,
-      body: pillar1Body || PILLAR_DEFAULTS[0].body,
-    },
-    {
-      title: pillar2Title || PILLAR_DEFAULTS[1].title,
-      body: pillar2Body || PILLAR_DEFAULTS[1].body,
-    },
-    {
-      title: pillar3Title || PILLAR_DEFAULTS[2].title,
-      body: pillar3Body || PILLAR_DEFAULTS[2].body,
-    },
-    {
-      title: pillar4Title || PILLAR_DEFAULTS[3].title,
-      body: pillar4Body || PILLAR_DEFAULTS[3].body,
-    },
-  ];
-
-  return (
-    <section className="w-full">
-      <div className="bg-[#faf8f5] rounded-3xl px-8 md:px-16 py-12 md:py-16 space-y-10">
-        <div className="text-center space-y-3 max-w-lg mx-auto">
-          <span className="section-label justify-center">Why Bonvilla</span>
-          <h2 className="font-display text-3xl md:text-5xl font-bold text-[#5b1619]">
-            Built different.
-            <br className="hidden md:block" /> Worn better.
-          </h2>
-          <p className="font-body text-sm text-[rgba(66,83,98,0.65)] leading-relaxed">
-            Every stitch, fibre, and silhouette is decided with one question in
-            mind — does it make her feel unstoppable?
-          </p>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-          {pillars.map(({ title, body }, i) => {
-            const Icon = PILLAR_ICONS[i];
-            return (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{
-                  duration: 0.55,
-                  delay: i * 0.1,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="flex flex-col items-center text-center gap-3 p-5 bg-white rounded-2xl border border-[rgba(244,214,164,0.3)] shadow-sm card-lift"
-              >
-                <div className="w-10 h-10 rounded-full bg-[rgba(91,22,25,0.08)] flex items-center justify-center">
-                  <Icon size={18} className="text-[#5b1619]" />
-                </div>
-                <p className="font-body text-sm font-bold text-[#5b1619]">
-                  {title}
-                </p>
-                <p className="font-body text-[12px] text-[rgba(66,83,98,0.6)] leading-relaxed">
-                  {body}
-                </p>
-              </motion.div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ══════════════════════════════
-   EDITORIAL FEATURE
-══════════════════════════════ */
-export function EditorialFeature() {
-  return (
-    <section className="w-full grid md:grid-cols-2 gap-6 md:gap-10 items-stretch">
-      <motion.div
-        initial={{ opacity: 0, x: -20 }}
-        whileInView={{ opacity: 1, x: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        className="relative min-h-[420px] md:min-h-[540px] rounded-3xl overflow-hidden shadow-xl shadow-[rgba(91,22,25,0.12)] ring-1 ring-[rgba(244,214,164,0.2)]"
-      >
-        <Image
-          src="https://images.unsplash.com/photo-1518611012118-696072aa579a?w=900&auto=format&fit=crop&q=80"
-          alt="The Summer Edit"
-          fill
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[rgba(91,22,25,0.6)] via-transparent to-transparent" />
-        <div className="absolute bottom-8 left-8">
-          <span className="badge-gold mb-2 inline-block">Summer &apos;25</span>
-          <h3 className="font-display text-3xl md:text-4xl font-bold text-white leading-tight">
-            The Sculpt
-            <br />
-            Edit
-          </h3>
-        </div>
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, x: 20 }}
-        whileInView={{ opacity: 1, x: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.7, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col gap-6"
-      >
-        <div className="flex-1 bg-[#5b1619] rounded-3xl p-8 md:p-10 flex flex-col justify-between">
-          <div className="space-y-4">
-            <span className="font-body text-[10px] tracking-[0.4em] uppercase text-[rgba(244,214,164,0.6)]">
-              The Collection
-            </span>
-            <h3 className="font-display text-2xl md:text-3xl font-bold text-white leading-tight">
-              Every rep.
-              <br />
-              Every moment.
-            </h3>
-            <p className="font-body text-sm text-[rgba(255,255,255,0.65)] leading-relaxed max-w-xs">
-              Designed for the woman who trains hard, rests intentionally, and
-              shows up fully.
-            </p>
-          </div>
-          <Link href="/shop" className="inline-flex mt-6">
-            <button className="btn-gold gap-2 text-sm group">
-              Explore Collection
-              <ArrowRight
-                size={14}
-                className="transition-transform duration-300 group-hover:translate-x-1"
-              />
-            </button>
-          </Link>
-        </div>
-        <div className="relative h-[200px] md:h-[220px] rounded-3xl overflow-hidden shadow-lg ring-1 ring-[rgba(244,214,164,0.15)] group">
-          <Image
-            src="https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=700&auto=format&fit=crop&q=80"
-            alt="New Arrivals"
-            fill
-            className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[rgba(91,22,25,0.4)] to-transparent" />
-          <div className="absolute left-6 top-1/2 -translate-y-1/2">
-            <p className="font-body text-[10px] font-semibold tracking-[0.3em] uppercase text-[#f4d6a4]">
-              New In
-            </p>
-            <p className="font-display text-xl font-bold text-white mt-1">
-              Fresh Drops
-            </p>
-          </div>
-        </div>
-      </motion.div>
-    </section>
-  );
-}
-
-/* ══════════════════════════════
-   REVIEWS STRIP
-══════════════════════════════ */
-const reviews = [
-  {
-    name: "Amara O.",
-    rating: 5,
-    text: "The Sculpt Set is genuinely the most comfortable gymwear I've ever owned.",
-    item: "Sculpt Seamless Set",
-  },
-  {
-    name: "Jade K.",
-    rating: 5,
-    text: "Squat-proof, doesn't roll down, doesn't go see-through. Found my forever legging.",
-    item: "Elevate Legging",
-  },
-  {
-    name: "Priya M.",
-    rating: 5,
-    text: "I've bought 4 colours now. The quality is ridiculous for the price point.",
-    item: "Define Sports Bra",
-  },
-  {
-    name: "Chloe R.",
-    rating: 4,
-    text: "Fast delivery, beautiful packaging. The hoodie fits perfectly cropped.",
-    item: "Flow Cropped Hoodie",
-  },
-  {
-    name: "Sade B.",
-    rating: 5,
-    text: "Finally a brand that gets it. Every piece feels premium.",
-    item: "Power Ribbed Tank",
-  },
-];
-
-export function ReviewsStrip() {
-  return (
-    <section className="w-full space-y-6 overflow-hidden">
-      <div className="text-center space-y-2">
-        <span className="section-label justify-center">
-          Real Women, Real Results
-        </span>
-        <h2 className="font-display text-3xl md:text-4xl font-bold text-[#5b1619]">
-          What They&apos;re Saying
-        </h2>
-      </div>
-      <div className="relative">
-        <div className="pointer-events-none absolute left-0 top-0 h-full w-20 bg-gradient-to-r from-background to-transparent z-10" />
-        <div className="pointer-events-none absolute right-0 top-0 h-full w-20 bg-gradient-to-l from-background to-transparent z-10" />
-        <div className="flex gap-4 animate-marquee w-max">
-          {[...reviews, ...reviews].map((r, i) => (
-            <div
-              key={i}
-              className="w-[280px] flex-shrink-0 surface-cream rounded-2xl p-5 space-y-3"
-            >
-              <div className="flex gap-0.5">
-                {[...Array(5)].map((_, s) => (
-                  <Star
-                    key={s}
-                    size={11}
-                    className={
-                      s < r.rating
-                        ? "fill-[#f4d6a4] text-[#f4d6a4]"
-                        : "text-[rgba(66,83,98,0.2)]"
-                    }
-                  />
-                ))}
-              </div>
-              <p className="font-body text-sm text-[rgba(66,83,98,0.8)] leading-relaxed">
-                &ldquo;{r.text}&rdquo;
-              </p>
-              <div>
-                <p className="font-body text-xs font-bold text-[#5b1619]">
-                  {r.name}
-                </p>
-                <p className="font-body text-[10px] text-[rgba(66,83,98,0.45)]">
-                  {r.item}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ══════════════════════════════
-   NEWSLETTER CTA
-   Now accepts optional CMS props with defaults.
-══════════════════════════════ */
-interface NewsletterCTAProps {
-  headline?: string;
+export function Story({
+  statement = "Every stitch, fibre and silhouette is decided with one question in mind: does it make her feel unstoppable?",
+  body = "Bonvilla began with a simple frustration. Gymwear was either beautiful or built to work, rarely both. So we started again from the fabric up, testing every seam through real training until it felt like a second skin and looked like something you'd want to be seen in.",
+  image = IMAGERY.studio,
+}: {
+  statement?: string;
   body?: string;
-}
+  image?: string;
+}) {
+  const ref = useRef<HTMLElement>(null);
 
-export function NewsletterCTA({
-  headline = "10% off your first order.",
-  body = "Sign up and be the first to hear about new drops, exclusive offers, and training inspo.",
-}: NewsletterCTAProps = {}) {
-  const [email, setEmail] = useState("");
-  const [done, setDone] = useState(false);
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      gsap.fromTo(
+        "[data-swash]",
+        { yPercent: 12, rotate: -4 },
+        {
+          yPercent: -12,
+          rotate: 3,
+          ease: "none",
+          scrollTrigger: { trigger: ref.current, start: "top bottom", end: "bottom top", scrub: true },
+        },
+      );
+      gsap.from("[data-story-in]", {
+        y: 40,
+        autoAlpha: 0,
+        duration: 1.5,
+        stagger: 0.1,
+        ease: "expo.out",
+        scrollTrigger: { trigger: "[data-story-grid]", start: "top 80%", once: true },
+      });
+    },
+    { scope: ref },
+  );
 
   return (
-    <section className="w-full">
-      <div className="relative overflow-hidden bg-[#5b1619] rounded-3xl px-8 md:px-20 py-14 md:py-20 text-center">
-        <div className="pointer-events-none absolute top-[-30%] left-[-10%] w-[400px] h-[400px] rounded-full bg-[rgba(244,214,164,0.1)] blur-[80px]" />
-        <div className="pointer-events-none absolute bottom-[-20%] right-[-5%] w-[350px] h-[350px] rounded-full bg-[rgba(244,214,164,0.08)] blur-[70px]" />
-        <div className="relative z-10 space-y-6 max-w-lg mx-auto">
-          <span className="font-body text-[10px] tracking-[0.4em] uppercase text-[rgba(244,214,164,0.6)] font-semibold">
-            Join the Movement
-          </span>
+    <section ref={ref} data-theme="light" className="relative overflow-hidden py-24 md:py-40">
+      <span
+        data-swash
+        aria-hidden
+        className="script pointer-events-none absolute -left-[4vw] top-[2%] select-none text-[clamp(260px,42vw,680px)] leading-none opacity-[0.07]"
+      >
+        B
+      </span>
 
-          {/* ← CMS-driven headline */}
-          <h2 className="font-display text-4xl md:text-6xl font-bold text-white leading-tight">
-            {headline}
-          </h2>
+      <div className="gutter label-sm flex justify-between opacity-60">
+        <span>Our story</span>
+        <span>( 01 )</span>
+      </div>
 
-          {/* ← CMS-driven body */}
-          <p className="font-body text-sm text-[rgba(255,255,255,0.6)] leading-relaxed">
+      <ScrubText
+        as="h2"
+        className="display gutter relative mx-auto mt-14 max-w-[19ch] text-center text-[clamp(38px,5.4vw,88px)] leading-[0.98] md:mt-20"
+      >
+        {statement}
+      </ScrubText>
+
+      <div
+        data-story-grid
+        className="gutter relative mt-20 grid items-end gap-10 md:mt-32 md:grid-cols-12"
+      >
+        <div data-story-in className="md:col-span-4 md:col-start-2">
+          <div className="card-frame p-[5px]">
+            <ParallaxImage
+              src={image}
+              alt="Training in Bonvilla"
+              sizes="(min-width: 768px) 33vw, 100vw"
+              speed={16}
+              className="aspect-[4/5] rounded-[7px]"
+            />
+          </div>
+        </div>
+        <div className="space-y-8 md:col-span-5 md:col-start-7 md:pb-6">
+          <p data-story-in className="para indent-first text-[15px] md:text-[16px]">
             {body}
           </p>
+          <div data-story-in className="flex items-end justify-between gap-6">
+            <span className="script text-[56px] leading-none md:text-[72px]">Bonvilla</span>
+            <Link href="/about" className="arr-host label-sm flex items-center gap-2">
+              <Roll>Read our story</Roll>
+              <Arrow />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-          {done ? (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="inline-flex items-center gap-2 bg-[rgba(244,214,164,0.2)] text-[#f4d6a4] font-body font-semibold text-sm px-6 py-3 rounded-full border border-[rgba(244,214,164,0.3)]"
-            >
-              ✦ You&apos;re in — check your inbox!
-            </motion.div>
-          ) : (
-            <div className="flex flex-col sm:flex-row gap-3 max-w-sm mx-auto">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="your@email.com"
-                className="flex-1 bg-[rgba(255,255,255,0.1)] border border-[rgba(255,255,255,0.2)] rounded-full px-5 py-3 font-body text-sm text-white placeholder:text-[rgba(255,255,255,0.35)] outline-none focus:border-[rgba(244,214,164,0.5)] transition-colors"
-              />
-              <button
-                onClick={() => email && setDone(true)}
-                className="btn-gold whitespace-nowrap"
-              >
-                Claim 10% Off
-              </button>
+/* ══════════════════════════════
+   COLLECTION — pinned horizontal gallery
+══════════════════════════════ */
+export function CollectionScroll({ products }: { products: ProductData[] }) {
+  const ref = useRef<HTMLElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const section = ref.current;
+      const track = trackRef.current;
+      if (!section || !track || prefersReducedMotion()) return;
+
+      const mm = gsap.matchMedia();
+      mm.add("(min-width: 768px)", () => {
+        const distance = () => Math.max(0, track.scrollWidth - window.innerWidth);
+        if (distance() < 40) return;
+        gsap.to(track, {
+          x: () => -distance(),
+          ease: "none",
+          scrollTrigger: {
+            trigger: section,
+            start: "top top",
+            end: () => `+=${distance()}`,
+            pin: true,
+            scrub: 1,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+          },
+        });
+        gsap.fromTo(
+          "[data-col-progress]",
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            ease: "none",
+            scrollTrigger: {
+              trigger: section,
+              start: "top top",
+              end: () => `+=${distance()}`,
+              scrub: 1,
+            },
+          },
+        );
+      });
+      gsap.from("[data-col-in]", {
+        y: 50,
+        autoAlpha: 0,
+        duration: 1.5,
+        stagger: 0.07,
+        ease: "expo.out",
+        scrollTrigger: { trigger: section, start: "top 75%", once: true },
+      });
+      return () => mm.revert();
+    },
+    { scope: ref, dependencies: [products.length] },
+  );
+
+  if (!products.length) return null;
+
+  return (
+    <section ref={ref} data-theme="dark" className="relative overflow-hidden">
+      <div className="scrollbar-none overflow-x-auto md:overflow-visible">
+        <div
+          ref={trackRef}
+          className="flex w-max items-stretch gap-3 px-[var(--gutter)] py-24 md:h-[100svh] md:items-center md:gap-4 md:py-0"
+        >
+          <div
+            data-col-in
+            className="flex w-[78vw] shrink-0 flex-col justify-between gap-10 pr-6 sm:w-[52vw] md:h-[min(72vh,640px)] md:w-[34vw] md:pr-12"
+          >
+            <p className="label-sm opacity-60">
+              The collection <span className="ml-1 tabular-nums">( {products.length} )</span>
+            </p>
+            <div className="space-y-6">
+              <h2 className="display text-[clamp(52px,6.6vw,112px)]">
+                Pieces made for motion
+              </h2>
+              <p className="para max-w-[34ch] text-[15px] opacity-75">
+                Sculpting leggings, supportive bras and easy layers, cut to move with you from
+                the first rep to the last stretch.
+              </p>
+              <Link href="/shop" className="btn-pill">
+                <Roll>Shop all</Roll>
+                <Arrow />
+              </Link>
             </div>
-          )}
-          <p className="font-body text-[10px] text-[rgba(255,255,255,0.3)]">
-            No spam, ever. Unsubscribe anytime.
-          </p>
+          </div>
+
+          {products.map((p) => (
+            <div key={p._id} data-col-in className="shrink-0 md:flex md:h-[min(72vh,640px)] md:items-center">
+              <ProductCard
+                product={p}
+                variant="grid"
+                className="w-[70vw] sm:w-[44vw] md:w-[min(26vw,46vh)]"
+              />
+            </div>
+          ))}
+
+          <div className="flex w-[50vw] shrink-0 items-center justify-center sm:w-[34vw] md:w-[26vw]">
+            <Link
+              href="/shop"
+              className="btn-circle h-40 w-40 flex-col gap-2 md:h-48 md:w-48"
+            >
+              <span className="display text-[28px] md:text-[34px]">View all</span>
+              <Arrow />
+            </Link>
+          </div>
+        </div>
+      </div>
+      <div className="gutter absolute inset-x-0 bottom-8 hidden md:block">
+        <div className="h-px bg-gold/15">
+          <div data-col-progress className="h-full origin-left scale-x-0 bg-gold" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════
+   ATELIER — image that opens to full bleed, then categories
+══════════════════════════════ */
+const FALLBACK_TILES = [
+  { name: "New arrivals", href: "/shop?sort=new", image: IMAGERY.lift, note: "Just landed" },
+  { name: "Bestsellers", href: "/shop?sort=bestsellers", image: IMAGERY.core, note: "Most loved" },
+  { name: "The collection", href: "/shop", image: IMAGERY.street, note: "Everything" },
+];
+
+export function Atelier({ categories = [] }: { categories: Category[] }) {
+  const ref = useRef<HTMLElement>(null);
+
+  const tiles = categories.length
+    ? categories.map((c, i) => ({
+        name: c.name,
+        href: `/category/${c.slug}`,
+        image: c.imageUrl || c.heroImages?.[0] || FALLBACK_TILES[i % 3].image,
+        note: c.description || "Explore",
+      }))
+    : FALLBACK_TILES;
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      const mm = gsap.matchMedia();
+      mm.add(
+        { desktop: "(min-width: 768px)", mobile: "(max-width: 767px)" },
+        (ctx) => {
+          const desktop = ctx.conditions?.desktop;
+          const from = desktop
+            ? "inset(17% 31% 17% 31% round 14px)"
+            : "inset(24% 10% 24% 10% round 12px)";
+          gsap.set("[data-expand]", { clipPath: from });
+          gsap.set("[data-expand-copy]", { autoAlpha: 0, y: 40 });
+          gsap
+            .timeline({
+              scrollTrigger: {
+                trigger: "[data-expand-wrap]",
+                start: "top top",
+                end: "+=130%",
+                pin: true,
+                scrub: 1,
+                anticipatePin: 1,
+              },
+            })
+            .to("[data-expand]", { clipPath: "inset(0% 0% 0% 0% round 0px)", ease: "power2.inOut", duration: 1 }, 0)
+            .fromTo("[data-expand] img", { scale: 1.3 }, { scale: 1, ease: "power2.inOut", duration: 1 }, 0)
+            .to("[data-expand-shade]", { opacity: 1, duration: 0.5 }, 0.5)
+            .to("[data-expand-copy]", { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.62)
+            .to({}, { duration: 0.25 });
+        },
+      );
+      gsap.from("[data-tile]", {
+        x: 120,
+        autoAlpha: 0,
+        duration: 1.6,
+        stagger: 0.08,
+        ease: "expo.out",
+        scrollTrigger: { trigger: "[data-tiles]", start: "top 85%", once: true },
+      });
+      return () => mm.revert();
+    },
+    { scope: ref },
+  );
+
+  return (
+    <section ref={ref} data-theme="dark" className="relative">
+      <div data-expand-wrap className="relative h-[100svh] overflow-hidden">
+        <div data-expand className="absolute inset-0 overflow-hidden">
+          <img src={IMAGERY.group} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <div data-expand-shade className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(27,16,9,0.75),rgba(27,16,9,0.35))] opacity-0 motion-reduce:opacity-100" />
+        </div>
+        <div
+          data-expand-copy
+          className="gutter absolute inset-0 flex flex-col items-center justify-center text-center"
+        >
+          <p className="label-sm opacity-75">The atelier</p>
+          <h2 className="display mt-5 max-w-[13ch] text-[clamp(54px,8.6vw,148px)]">
+            Made for the hours you train
+          </h2>
+          <Link href="/shop" className="btn-pill btn-pill--lg mt-10">
+            <Roll>Explore the range</Roll>
+            <Arrow />
+          </Link>
+        </div>
+      </div>
+
+      <div className="py-24 md:py-36">
+        <div className="gutter mb-10 flex items-end justify-between gap-6 md:mb-14">
+          <div className="space-y-3">
+            <p className="label-sm opacity-60">Shop by category</p>
+            <SplitHeading className="display text-[clamp(44px,6vw,96px)]">Find your fit</SplitHeading>
+          </div>
+          <p className="label-sm hidden opacity-50 md:block">Drag or scroll →</p>
+        </div>
+        <div
+          data-tiles
+          className="scrollbar-none flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--gutter)] [scroll-padding-inline:var(--gutter)] md:gap-4"
+        >
+          {tiles.map((t) => (
+            <Link
+              key={t.href}
+              href={t.href}
+              data-tile
+              className="group card-frame arr-host block w-[74vw] shrink-0 snap-start p-[5px] sm:w-[46vw] md:w-[31vw]"
+            >
+              <div className="relative aspect-[4/5] overflow-hidden rounded-[7px]">
+                <img
+                  src={t.image}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-[1.6s] ease-[var(--ease-soft)] group-hover:scale-105"
+                />
+              </div>
+              <div className="flex items-center justify-between px-3 pb-3 pt-4">
+                <div>
+                  <p className="display text-[30px] leading-none">{t.name}</p>
+                  <p className="label-sm mt-1.5 line-clamp-1 opacity-55">{t.note}</p>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full ring-1 ring-ink/20 transition-colors duration-500 group-hover:bg-ink group-hover:text-gold">
+                  <Arrow />
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════
+   TESTIMONIALS — one voice at a time, on peach
+══════════════════════════════ */
+const reviews = [
+  { name: "Amara O.", text: "The Sculpt Set is genuinely the most comfortable gymwear I've ever owned.", item: "Sculpt Seamless Set" },
+  { name: "Jade K.", text: "Squat-proof, doesn't roll down, doesn't go see-through. Found my forever legging.", item: "Elevate Legging" },
+  { name: "Priya M.", text: "I've bought four colours now. The quality is ridiculous for the price point.", item: "Define Sports Bra" },
+  { name: "Chloe R.", text: "Fast delivery, beautiful packaging. The hoodie fits perfectly cropped.", item: "Flow Cropped Hoodie" },
+  { name: "Sade B.", text: "Finally a brand that gets it. Every piece feels premium.", item: "Power Ribbed Tank" },
+];
+const DWELL = 7;
+
+export function Testimonials() {
+  const ref = useRef<HTMLElement>(null);
+  const [index, setIndex] = useState(0);
+  const go = (dir: 1 | -1) => setIndex((i) => (i + dir + reviews.length) % reviews.length);
+
+  useGSAP(
+    () => {
+      const quote = ref.current?.querySelector("[data-quote]");
+      const bar = ref.current?.querySelector("[data-progress]");
+      if (!quote || !bar) return;
+      if (!prefersReducedMotion()) {
+        const split = SplitText.create(quote, { type: "lines", mask: "lines", linesClass: "split-line" });
+        gsap.from(split.lines, { yPercent: 115, duration: 1.4, stagger: 0.08, ease: "expo.out" });
+        gsap.from("[data-quote-meta]", { autoAlpha: 0, y: 12, duration: 1.2, delay: 0.3 });
+      }
+      // Progress line doubles as the auto-advance timer
+      gsap.fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: DWELL, ease: "none", onComplete: () => go(1) });
+    },
+    { scope: ref, dependencies: [index], revertOnUpdate: true },
+  );
+
+  const r = reviews[index];
+  return (
+    <section ref={ref} data-theme="light" className="gutter relative overflow-hidden py-28 md:py-40">
+      <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
+        <p className="label-sm opacity-60">In their words</p>
+        <span aria-hidden className="script mt-6 h-[0.5em] text-[120px] leading-[0.9] opacity-80">
+          &ldquo;
+        </span>
+        <blockquote
+          key={index}
+          data-quote
+          className="display mt-2 min-h-[3.2em] text-[clamp(32px,4.4vw,68px)] leading-[1.02]"
+        >
+          {r.text}
+        </blockquote>
+        <p key={`m${index}`} data-quote-meta className="label-sm mt-10 opacity-60">
+          {r.name} <span className="mx-2 opacity-40">·</span> {r.item}
+        </p>
+        <div className="mt-12 flex w-full max-w-md items-center gap-5">
+          <button
+            type="button"
+            aria-label="Previous review"
+            onClick={() => go(-1)}
+            className="btn-circle h-11 w-11 rotate-180"
+          >
+            <Arrow dir="right" />
+          </button>
+          <span className="label-sm tabular-nums opacity-60">
+            {String(index + 1).padStart(2, "0")} / {String(reviews.length).padStart(2, "0")}
+          </span>
+          <div className="relative h-px flex-1 bg-ink/15">
+            <div data-progress className="absolute inset-0 origin-left bg-ink" />
+          </div>
+          <button
+            type="button"
+            aria-label="Next review"
+            onClick={() => go(1)}
+            className="btn-circle h-11 w-11"
+          >
+            <Arrow dir="right" />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════
+   CLOSING — last word before the footer
+══════════════════════════════ */
+export function Closing() {
+  const ref = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      const trigger = { trigger: ref.current, start: "top bottom", end: "bottom top", scrub: true };
+      gsap.fromTo("[data-float-a]", { yPercent: 30, rotate: -7 }, { yPercent: -30, rotate: -2, ease: "none", scrollTrigger: trigger });
+      gsap.fromTo("[data-float-b]", { yPercent: -10, rotate: 6 }, { yPercent: -60, rotate: 2, ease: "none", scrollTrigger: trigger });
+      gsap.from("[data-close-in]", {
+        y: 40,
+        autoAlpha: 0,
+        duration: 1.5,
+        stagger: 0.1,
+        ease: "expo.out",
+        scrollTrigger: { trigger: ref.current, start: "top 70%", once: true },
+      });
+    },
+    { scope: ref },
+  );
+
+  return (
+    <section ref={ref} data-theme="dark" className="relative overflow-hidden py-32 md:py-52">
+      <div
+        data-float-a
+        className="card-frame absolute left-[var(--gutter)] top-[14%] hidden w-[17vw] p-[5px] md:block"
+      >
+        <img src={IMAGERY.street} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-[7px] object-cover" />
+      </div>
+      <div
+        data-float-b
+        className="card-frame absolute bottom-[6%] right-[calc(var(--gutter)+4vw)] hidden w-[14vw] p-[5px] md:block"
+      >
+        <img src={IMAGERY.fabric} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-[7px] object-cover" />
+      </div>
+
+      <div className="gutter relative flex flex-col items-center text-center">
+        <p data-close-in className="label-sm opacity-60">Ready when you are</p>
+        <h2 data-close-in className="display mt-6 text-[clamp(60px,10vw,172px)] leading-[0.88]">
+          Every rep,
+          <br />
+          every <span className="script text-[0.82em] not-italic">morning</span>
+        </h2>
+        <p data-close-in className="para mt-8 max-w-[36ch] text-[15px] opacity-75">
+          Pieces that hold their shape and yours, from the first alarm to the last stretch.
+        </p>
+        <div data-close-in className="mt-10 flex flex-wrap justify-center gap-3">
+          <Link href="/shop" className="btn-pill btn-pill--lg">
+            <Roll>Shop the collection</Roll>
+            <Arrow />
+          </Link>
+          <Link href="/about" className="btn-pill btn-pill--lg btn-pill--ghost">
+            <Roll>Our story</Roll>
+          </Link>
         </div>
       </div>
     </section>

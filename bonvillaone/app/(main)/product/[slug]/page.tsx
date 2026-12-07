@@ -1,154 +1,141 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Heart,
-  ShoppingBag,
-  Truck,
-  RotateCcw,
-  Shield,
-  ChevronDown,
-  Minus,
-  Plus,
-  Star,
-} from "lucide-react";
+import { Heart, Lock, Minus, Plus, RotateCcw, Star, Truck } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { gsap, prefersReducedMotion, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
 import ProductShelf from "@/components/localComponents/productShelf";
 import { AuthDialog } from "@/components/localComponents/AuthDialog";
+import Arrow from "@/components/motion/Arrow";
+import Roll from "@/components/motion/Roll";
 import { addToCart } from "../../cart/page";
 
-/* ── Gallery ───────────────────────────────────── */
-function Gallery({ images }: { images: string[] }) {
-  const [main, setMain] = useState(0);
-  const [dir, setDir] = useState(1);
+/* ── Gallery: framed photos stacked on desktop, a swipeable strip on mobile ── */
+function Gallery({ images, name }: { images: string[]; name: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
 
-  function go(i: number) {
-    if (i === main) return;
-    setDir(i > main ? 1 : -1);
-    setMain(i);
-  }
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      const frames = gsap.utils.toArray<HTMLElement>("[data-shot]");
+      frames.forEach((frame, i) => {
+        const img = frame.querySelector("img");
+        const tl = gsap.timeline(
+          i === 0
+            ? { delay: 0.1 }
+            : { scrollTrigger: { trigger: frame, start: "top 88%", once: true } },
+        );
+        tl.from(frame, { clipPath: "inset(100% 0% 0% 0% round 10px)", duration: 1.5, ease: "expo.inOut" }).from(
+          img,
+          { scale: 1.3, duration: 2, ease: "expo.out" },
+          "<0.3",
+        );
+      });
+    },
+    { scope: ref, dependencies: [images.join()], revertOnUpdate: true },
+  );
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const onScroll = () => setIndex(Math.round(strip.scrollLeft / strip.clientWidth));
+    strip.addEventListener("scroll", onScroll, { passive: true });
+    return () => strip.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden bg-[#faf8f5] ring-1 ring-[rgba(244,214,164,0.2)]">
-        <AnimatePresence mode="popLayout" custom={dir}>
-          <motion.div
-            key={main}
-            custom={dir}
-            initial={{ x: dir * 40, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: dir * -40, opacity: 0 }}
-            transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0"
-          >
-            {images[main] && (
-              <Image
-                src={images[main]}
-                alt="Product"
-                fill
-                className="object-cover"
-                priority
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
-
-        {[
-          {
-            label: "‹",
-            fn: () => go((main - 1 + images.length) % images.length),
-            pos: "left-3",
-          },
-          {
-            label: "›",
-            fn: () => go((main + 1) % images.length),
-            pos: "right-3",
-          },
-        ].map(({ label, fn, pos }) => (
-          <button
-            key={label}
-            onClick={fn}
-            className={`absolute ${pos} top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm border border-[rgba(244,214,164,0.4)] text-[rgba(66,83,98,0.6)] hover:text-[#5b1619] hover:border-[rgba(91,22,25,0.25)] transition-all flex items-center justify-center text-lg shadow-sm`}
-          >
-            {label}
-          </button>
-        ))}
-
-        <div className="absolute bottom-4 right-4 font-body text-[10px] text-[rgba(66,83,98,0.4)] tracking-widest">
-          {String(main + 1).padStart(2, "0")} /{" "}
-          {String(images.length).padStart(2, "0")}
-        </div>
-      </div>
-
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+    <div ref={ref}>
+      <div
+        ref={stripRef}
+        className="scrollbar-none -mx-[var(--gutter)] flex snap-x snap-mandatory gap-2 overflow-x-auto px-[var(--gutter)] lg:mx-0 lg:flex-col lg:gap-3 lg:overflow-visible lg:px-0"
+      >
         {images.map((src, i) => (
-          <button
-            key={i}
-            onClick={() => go(i)}
-            className={`relative flex-shrink-0 w-[68px] h-[88px] rounded-xl overflow-hidden border-2 transition-all duration-250 ${
-              main === i
-                ? "border-[rgba(91,22,25,0.5)] scale-[1.04] shadow-sm"
-                : "border-[rgba(244,214,164,0.3)] opacity-55 hover:opacity-90 hover:border-[rgba(244,214,164,0.6)]"
-            }`}
+          <div
+            key={src + i}
+            data-shot
+            className="card-frame w-[86vw] shrink-0 snap-center p-[5px] sm:w-[60vw] lg:w-full"
           >
-            {src && <Image src={src} alt="" fill className="object-cover" />}
-          </button>
+            <div className="relative aspect-[4/5] overflow-hidden rounded-[7px] bg-bone">
+              {src ? (
+                <img
+                  src={src}
+                  alt={i === 0 ? name : ""}
+                  loading={i === 0 ? "eager" : "lazy"}
+                  className="h-full w-full object-cover"
+                />
+              ) : null}
+            </div>
+          </div>
         ))}
       </div>
+      {images.length > 1 ? (
+        <p className="label-sm mt-4 text-center tabular-nums opacity-60 lg:hidden">
+          {String(index + 1).padStart(2, "0")} / {String(images.length).padStart(2, "0")}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-/* ── Accordion ─────────────────────────────────── */
+/* ── Accordion row (grid-rows trick: animates to the content's real height) ── */
 function Accordion({
   title,
+  open,
+  onToggle,
   children,
 }: {
   title: string;
+  open: boolean;
+  onToggle: () => void;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="border-b border-[rgba(244,214,164,0.3)]">
+    <div className="border-b border-gold/15">
       <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between py-4 text-left"
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="label-sm flex w-full items-center justify-between py-4 text-left"
       >
-        <span className="font-body text-sm font-medium text-[rgba(66,83,98,0.8)]">
-          {title}
+        <Roll>{title}</Roll>
+        <span className="relative h-3 w-3">
+          <span className="absolute inset-x-0 top-1/2 h-px bg-current" />
+          <span
+            className={cn(
+              "absolute inset-y-0 left-1/2 w-px bg-current transition-transform duration-700 ease-[var(--ease-ui)]",
+              open && "rotate-90 scale-y-0",
+            )}
+          />
         </span>
-        <motion.div
-          animate={{ rotate: open ? 180 : 0 }}
-          transition={{ duration: 0.22 }}
-        >
-          <ChevronDown size={14} className="text-[rgba(91,22,25,0.4)]" />
-        </motion.div>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <div className="pb-5 font-body text-sm text-[rgba(66,83,98,0.6)] leading-relaxed">
-              {children}
-            </div>
-          </motion.div>
+      <div
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-700 ease-[var(--ease-ui)]",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         )}
-      </AnimatePresence>
+      >
+        <div className="overflow-hidden">
+          <div className="para pb-5 text-[13.5px] opacity-70">{children}</div>
+        </div>
+      </div>
     </div>
   );
 }
 
-/* ── Product Page ──────────────────────────────── */
+const PROMISES = [
+  { Icon: Truck, label: "Free delivery", sub: "Over $50" },
+  { Icon: RotateCcw, label: "30-day returns", sub: "No questions" },
+  { Icon: Lock, label: "Secure checkout", sub: "Card or Paystack" },
+];
+
+/* ── Product page ── */
 export default function ProductPage() {
   const params = useParams<{ slug: string }>();
+  const infoRef = useRef<HTMLDivElement>(null);
 
   const [product, setProduct] = useState<ProductData | null>(null);
   const [related, setRelated] = useState<ProductData[]>([]);
@@ -160,6 +147,7 @@ export default function ProductPage() {
   const [added, setAdded] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [openRow, setOpenRow] = useState<string | null>("details");
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -175,32 +163,52 @@ export default function ProductPage() {
       .then((d) => {
         const p = d.products?.[0] ?? null;
         setProduct(p);
-        if (p) {
-          const catId =
-            typeof p.category === "object" ? p.category?._id : p.category;
+        const catId = typeof p?.category === "object" ? p.category?._id : p?.category;
+        // Products whose category was deleted have none to match on
+        if (p && catId) {
           fetch(`/api/products?category=${catId}&limit=6`)
-            .then((r) => r.json())
+            .then((r) => (r.ok ? r.json() : { products: [] }))
             .then((d2) =>
-              setRelated(
-                (d2.products ?? []).filter((x: ProductData) => x._id !== p._id),
-              ),
-            );
+              setRelated((d2.products ?? []).filter((x: ProductData) => x._id !== p._id)),
+            )
+            .catch(() => {});
         }
         setLoading(false);
       })
       .catch(() => setLoading(false));
   }, [params?.slug]);
 
+  /* Info column settles in once the product has loaded */
+  useGSAP(
+    (_, contextSafe) => {
+      const root = infoRef.current;
+      if (!root || !product || prefersReducedMotion()) return;
+      gsap.from("[data-pd-in]", { y: 26, autoAlpha: 0, duration: 1.3, stagger: 0.06, delay: 0.2, ease: "expo.out" });
+      const split = contextSafe!(() => {
+        const s = SplitText.create(root.querySelector("[data-pd-title]"), {
+          type: "lines",
+          mask: "lines",
+          linesClass: "split-line",
+        });
+        gsap.from(s.lines, { yPercent: 115, duration: 1.6, stagger: 0.1, ease: "expo.out" });
+      });
+      document.fonts.ready.then(split);
+      // Gallery height changed: re-measure the triggers below it
+      requestAnimationFrame(() => ScrollTrigger.refresh());
+    },
+    { scope: infoRef, dependencies: [product?._id] },
+  );
+
   if (loading)
     return (
-      <div className="grid lg:grid-cols-2 gap-12 xl:gap-20">
-        <div className="aspect-[3/4] rounded-2xl bg-[#faf8f5] animate-pulse" />
-        <div className="space-y-6">
-          {[...Array(5)].map((_, i) => (
+      <div data-theme="dark" className="gutter grid gap-10 pb-24 pt-[calc(var(--header-h)+1.5rem)] lg:grid-cols-12">
+        <div className="aspect-[4/5] animate-pulse rounded-[10px] bg-ink-soft lg:col-span-7" />
+        <div className="space-y-5 lg:col-span-4 lg:col-start-9">
+          {[...Array(6)].map((_, i) => (
             <div
               key={i}
-              className="h-6 rounded-lg bg-[#faf8f5] animate-pulse"
-              style={{ width: `${70 - i * 10}%` }}
+              className="h-6 animate-pulse rounded bg-ink-soft"
+              style={{ width: `${80 - i * 9}%` }}
             />
           ))}
         </div>
@@ -209,156 +217,147 @@ export default function ProductPage() {
 
   if (!product)
     return (
-      <div className="text-center py-32 space-y-4">
-        <p className="font-display text-3xl text-[rgba(91,22,25,0.4)]">
-          Product not found
+      <div data-theme="dark" className="gutter flex min-h-[80svh] flex-col items-center justify-center text-center">
+        <p className="display text-[clamp(52px,8vw,120px)]">Not found</p>
+        <p className="para mt-4 max-w-[34ch] opacity-60">
+          This piece has moved on. The rest of the collection is still here.
         </p>
-        <Link href="/shop" className="btn-primary inline-flex">
-          Back to Shop
+        <Link href="/shop" className="btn-pill mt-8">
+          <Roll>Back to the shop</Roll>
+          <Arrow />
         </Link>
       </div>
     );
 
-  const color = product.colorVariants[colorIdx] ?? {
-    name: "",
-    hex: "#000",
-    images: [],
-    stock: 0,
-  };
-  const discount = Math.round(
-    ((product.originalPrice - product.discountedPrice) /
-      product.originalPrice) *
-      100,
-  );
+  const color = product.colorVariants[colorIdx] ?? { name: "", hex: "#000", images: [], stock: 0 };
+  const discount =
+    product.originalPrice > product.discountedPrice
+      ? Math.round(((product.originalPrice - product.discountedPrice) / product.originalPrice) * 100)
+      : 0;
+  const category = typeof product.category === "object" ? product.category : null;
 
   function handleAddToBag() {
-    if (!size) return;
-
+    if (!size || !product) return;
     if (!isLoggedIn) {
       setAuthOpen(true);
       return;
     }
-
     addToCart({
-      productId: product!._id,
-      slug: product!.slug,
-      name: product!.name,
-      category:
-        typeof product!.category === "object"
-          ? (product!.category?.name ?? "")
-          : "",
+      productId: product._id,
+      slug: product.slug,
+      name: product.name,
+      category: category?.name ?? "",
       color: color.name,
       colorHex: color.hex,
       size,
       imageUrl: color.images?.[0] ?? "",
-      unitPrice: product!.discountedPrice,
+      unitPrice: product.discountedPrice,
       quantity: qty,
     });
-
     setAdded(true);
     setTimeout(() => setAdded(false), 2200);
   }
 
+  const toggle = (key: string) => setOpenRow((k) => (k === key ? null : key));
+
   return (
-    <div className="w-full space-y-24">
-      {/* Main grid */}
-      <div className="grid lg:grid-cols-2 gap-12 xl:gap-20 items-start">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7 }}
-        >
-          <Gallery images={color.images?.length ? color.images : [""]} />
-        </motion.div>
+    <div data-theme="dark">
+      <div className="gutter grid items-start gap-10 pb-24 pt-[calc(var(--header-h)+1.5rem)] lg:grid-cols-12 lg:gap-12 lg:pb-36">
+        <div className="lg:col-span-7">
+          <Gallery
+            key={colorIdx}
+            images={color.images?.length ? color.images : [""]}
+            name={product.name}
+          />
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.1 }}
-          className="space-y-7 lg:sticky lg:top-24"
+        <div
+          ref={infoRef}
+          className="space-y-8 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:col-span-5 lg:pl-6 xl:col-span-4 xl:col-start-9 xl:pl-0"
         >
-          {/* Category + badge */}
-          <div className="flex items-center gap-3">
-            <span className="section-label">
-              {typeof product.category === "object"
-                ? product.category?.name
-                : ""}
-            </span>
-            {product.badge && (
-              <span className="badge-gold">{product.badge}</span>
-            )}
-          </div>
+          <nav data-pd-in aria-label="Breadcrumb" className="label-sm flex gap-2 opacity-60">
+            <Link href="/shop" className="hover:opacity-100">
+              <Roll>Shop</Roll>
+            </Link>
+            {category?.slug ? (
+              <>
+                <span>/</span>
+                <Link href={`/category/${category.slug}`} className="hover:opacity-100">
+                  <Roll>{category.name}</Roll>
+                </Link>
+              </>
+            ) : null}
+          </nav>
 
-          {/* Name */}
-          <div className="space-y-2">
-            <h1 className="font-display text-4xl lg:text-5xl font-bold text-[#5b1619]">
+          <div className="space-y-4">
+            {product.badge ? (
+              <span data-pd-in className="pill-tag">
+                {product.badge}
+              </span>
+            ) : null}
+            <h1 data-pd-title className="display text-[clamp(48px,5vw,84px)] leading-[0.9]">
               {product.name}
             </h1>
-            {product.tagline && (
-              <p className="font-body text-sm text-[rgba(66,83,98,0.5)] italic">
+            {product.tagline ? (
+              <p data-pd-in className="para text-[15px] opacity-70">
                 {product.tagline}
               </p>
-            )}
+            ) : null}
           </div>
 
-          {/* Rating */}
-          <div className="flex items-center gap-3">
-            <div className="flex gap-0.5">
-              {[...Array(5)].map((_, i) => (
-                <Star
-                  key={i}
-                  size={13}
-                  className={
-                    i < Math.round(product.rating)
-                      ? "fill-[#f4d6a4] text-[#f4d6a4]"
-                      : "text-[rgba(66,83,98,0.15)]"
-                  }
-                />
-              ))}
+          <div data-pd-in className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex items-baseline gap-3">
+              <span className="display text-[44px] leading-none tabular-nums">
+                ${product.discountedPrice}
+              </span>
+              {discount > 0 ? (
+                <>
+                  <span className="label-sm line-through opacity-45">${product.originalPrice}</span>
+                  <span className="pill-tag">Save {discount}%</span>
+                </>
+              ) : null}
             </div>
-            <span className="font-body text-sm font-semibold text-[#5b1619]">
-              {product.rating}
-            </span>
-            <span className="font-body text-xs text-[rgba(66,83,98,0.35)]">
-              ({product.reviewCount} reviews)
-            </span>
+            {product.reviewCount ? (
+              <div className="label-sm flex items-center gap-2">
+                <span className="flex gap-0.5">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      size={11}
+                      strokeWidth={1.4}
+                      className={i < Math.round(product.rating) ? "fill-current" : "opacity-30"}
+                    />
+                  ))}
+                </span>
+                <span className="opacity-60 tabular-nums">
+                  {product.rating} ({product.reviewCount})
+                </span>
+              </div>
+            ) : null}
           </div>
-
-          {/* Price */}
-          <div className="flex items-baseline gap-4">
-            <span className="font-display text-4xl font-bold text-[#5b1619]">
-              ${product.discountedPrice}
-            </span>
-            <span className="font-body text-lg text-[rgba(66,83,98,0.3)] line-through">
-              ${product.originalPrice}
-            </span>
-            <span className="badge-gold">Save {discount}%</span>
-          </div>
-
-          <div className="divider-subtle" />
 
           {/* Colour */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="label-form">Colour</span>
-              <span className="font-body text-sm text-[#5b1619] font-medium">
-                {color.name}
-              </span>
-            </div>
+          <div data-pd-in className="space-y-3 border-t border-gold/15 pt-6">
+            <p className="label-sm flex justify-between">
+              <span className="opacity-60">Colour</span>
+              <span>{color.name}</span>
+            </p>
             <div className="flex gap-3">
               {product.colorVariants.map((v, i) => (
                 <button
-                  key={i}
+                  key={v.name + i}
+                  type="button"
+                  title={v.name}
+                  aria-label={v.name}
+                  aria-pressed={colorIdx === i}
                   onClick={() => {
                     setColorIdx(i);
                     setSize(null);
                   }}
-                  title={v.name}
-                  className={`relative w-8 h-8 rounded-full border-2 transition-all duration-200 ${
-                    colorIdx === i
-                      ? "border-[#5b1619] scale-110 shadow-md shadow-[rgba(91,22,25,0.2)]"
-                      : "border-transparent ring-1 ring-[rgba(244,214,164,0.5)] hover:ring-[rgba(244,214,164,1)]"
-                  }`}
+                  className={cn(
+                    "h-7 w-7 rounded-full ring-1 ring-offset-[3px] ring-offset-ink transition-all duration-500 ease-[var(--ease-ui)]",
+                    colorIdx === i ? "ring-gold" : "ring-gold/0 hover:ring-gold/40",
+                  )}
                   style={{ backgroundColor: v.hex }}
                 />
               ))}
@@ -366,153 +365,136 @@ export default function ProductPage() {
           </div>
 
           {/* Size */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="label-form">Size</span>
-              <button className="font-body text-[11px] text-[rgba(91,22,25,0.5)] underline underline-offset-2 hover:text-[#5b1619] transition-colors">
-                Size Guide
+          <div data-pd-in className="space-y-3">
+            <p className="label-sm flex justify-between">
+              <span className="opacity-60">Size</span>
+              <button type="button" onClick={() => setOpenRow("fit")} className="link-lux">
+                Size guide
               </button>
-            </div>
-            <div className="flex gap-2 flex-wrap">
+            </p>
+            <div className="flex flex-wrap gap-2">
               {product.sizes.map((s) => (
                 <button
                   key={s}
+                  type="button"
                   onClick={() => setSize(s)}
-                  className={`w-12 h-10 rounded-lg font-body text-sm font-medium border-2 transition-all duration-200 ${
-                    size === s
-                      ? "bg-[#5b1619] text-white border-[#5b1619]"
-                      : "bg-transparent text-[rgba(66,83,98,0.6)] border-[rgba(244,214,164,0.5)] hover:border-[rgba(91,22,25,0.4)] hover:text-[#5b1619]"
-                  }`}
+                  aria-pressed={size === s}
+                  className={cn(
+                    "btn-pill h-10 min-w-12 px-4",
+                    size !== s && "btn-pill--ghost opacity-75 hover:opacity-100",
+                  )}
                 >
                   {s}
                 </button>
               ))}
             </div>
+            {color.stock > 0 && color.stock <= 5 ? (
+              <p className="label-sm text-[12.5px] opacity-70">
+                Only {color.stock} left in this colour.
+              </p>
+            ) : null}
           </div>
 
-          {/* Stock warning */}
-          {color.stock > 0 && color.stock <= 5 && (
-            <p className="font-body text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
-              Only {color.stock} left in this colour!
-            </p>
-          )}
-
-          {/* Qty + CTA */}
-          <div className="flex items-center gap-3">
-            <div className="flex items-center border border-[rgba(244,214,164,0.5)] rounded-full overflow-hidden">
+          {/* Quantity + add */}
+          <div data-pd-in className="flex items-center gap-2">
+            <div className="flex h-[52px] items-center rounded-full ring-1 ring-gold/30">
               <button
+                type="button"
+                aria-label="Decrease quantity"
                 onClick={() => setQty(Math.max(1, qty - 1))}
-                className="w-10 h-11 flex items-center justify-center text-[rgba(66,83,98,0.5)] hover:text-[#5b1619] transition-colors"
+                className="flex h-full w-11 items-center justify-center opacity-70 hover:opacity-100"
               >
                 <Minus size={13} />
               </button>
-              <span className="w-8 text-center font-body font-medium text-[rgba(66,83,98,0.8)] text-sm">
-                {qty}
-              </span>
+              <span className="label-sm w-6 text-center tabular-nums">{qty}</span>
               <button
+                type="button"
+                aria-label="Increase quantity"
                 onClick={() => setQty(qty + 1)}
-                className="w-10 h-11 flex items-center justify-center text-[rgba(66,83,98,0.5)] hover:text-[#5b1619] transition-colors"
+                className="flex h-full w-11 items-center justify-center opacity-70 hover:opacity-100"
               >
                 <Plus size={13} />
               </button>
             </div>
-
             <button
+              type="button"
               onClick={handleAddToBag}
-              disabled={!size}
-              className={`flex-1 h-11 rounded-full font-body font-semibold text-xs flex items-center justify-center gap-2 transition-all duration-300 ${
-                added
-                  ? "bg-green-600 text-white"
-                  : size
-                    ? "btn-primary h-11"
-                    : "bg-[#faf8f5] text-[rgba(66,83,98,0.3)] border border-[rgba(244,214,164,0.3)] cursor-default"
-              }`}
+              aria-disabled={!size}
+              className={cn("btn-pill btn-pill--lg flex-1", !size && "opacity-50")}
             >
-              <ShoppingBag size={14} />
-              {added ? "Added to Bag ✓" : size ? "Add to Bag" : "Select a Size"}
+              <Roll>{added ? "Added to bag" : size ? "Add to bag" : "Select a size"}</Roll>
+              {size && !added ? <span aria-hidden>+</span> : null}
             </button>
-
             <button
+              type="button"
+              aria-label={loved ? "Remove from saved" : "Save for later"}
+              aria-pressed={loved}
               onClick={() => setLoved(!loved)}
-              className={`w-11 h-11 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
-                loved
-                  ? "bg-[#5b1619] border-[#5b1619] text-white"
-                  : "border-[rgba(244,214,164,0.5)] text-[rgba(66,83,98,0.4)] hover:border-[rgba(91,22,25,0.4)] hover:text-[#5b1619]"
-              }`}
+              className={cn("btn-circle h-[52px] w-[52px]", loved && "bg-gold text-ink")}
             >
-              <Heart size={14} fill={loved ? "currentColor" : "none"} />
+              <Heart size={15} strokeWidth={1.5} fill={loved ? "currentColor" : "none"} />
             </button>
           </div>
 
-          {/* Trust strip */}
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { icon: Truck, label: "Free Delivery", sub: "Orders over $50" },
-              { icon: RotateCcw, label: "Free Returns", sub: "30-day window" },
-              { icon: Shield, label: "Secure Pay", sub: "SSL encrypted" },
-            ].map(({ icon: Icon, label, sub }) => (
-              <div
+          {/* Promises */}
+          <ul data-pd-in className="grid grid-cols-3 border-y border-gold/15">
+            {PROMISES.map(({ Icon, label, sub }) => (
+              <li
                 key={label}
-                className="flex flex-col items-center gap-1.5 p-3 surface-cream rounded-xl"
+                className="space-y-1 border-gold/15 py-4 text-center [&:not(:last-child)]:border-r"
               >
-                <Icon size={14} className="text-[#5b1619]" />
-                <span className="font-body text-[10px] font-semibold text-[rgba(66,83,98,0.6)] text-center leading-tight">
-                  {label}
-                </span>
-                <span className="font-body text-[9px] text-[rgba(66,83,98,0.35)] text-center">
-                  {sub}
-                </span>
-              </div>
+                <Icon size={15} strokeWidth={1.2} className="mx-auto mb-2 opacity-80" />
+                <p className="label-sm text-[12px]">{label}</p>
+                <p className="label-sm text-[11.5px] opacity-50">{sub}</p>
+              </li>
             ))}
-          </div>
+          </ul>
 
-          {/* Accordions */}
-          <div>
-            <Accordion title="Product Details">
+          {/* Details */}
+          <div data-pd-in>
+            <Accordion title="Product details" open={openRow === "details"} onToggle={() => toggle("details")}>
               <p className="mb-3">{product.description}</p>
-              <ul className="space-y-2">
-                {product.features?.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <span className="text-[#f4d6a4] mt-0.5 text-xs">✦</span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
+              {product.features?.length ? (
+                <ul className="space-y-1.5">
+                  {product.features.map((f) => (
+                    <li key={f} className="flex gap-2">
+                      <span aria-hidden className="opacity-60">—</span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </Accordion>
-            <Accordion title="Size & Fit">
-              Our model is 5&apos;8&quot; and wears size S. Fits true to size
-              with a compressive feel. If between sizes, size up for a relaxed
-              fit.
+            <Accordion title="Size & fit" open={openRow === "fit"} onToggle={() => toggle("fit")}>
+              Our model is 5&apos;8&quot; and wears size S. Fits true to size with a compressive
+              feel. If you&apos;re between sizes, size up for a relaxed fit.
             </Accordion>
-            <Accordion title="Care Instructions">
-              Machine wash cold (30°C), gentle cycle. Lay flat to dry. Do not
-              tumble dry, bleach, or iron.
+            <Accordion title="Care" open={openRow === "care"} onToggle={() => toggle("care")}>
+              Machine wash cold (30°C) on a gentle cycle. Lay flat to dry. Do not tumble dry,
+              bleach or iron.
             </Accordion>
-            <Accordion title="Delivery & Returns">
-              Standard delivery 3–5 business days. Free returns within 30 days —
-              unworn with tags attached.
+            <Accordion title="Delivery & returns" open={openRow === "delivery"} onToggle={() => toggle("delivery")}>
+              Standard delivery in 3–5 business days. Free returns within 30 days, unworn with
+              tags attached.
             </Accordion>
           </div>
-        </motion.div>
+        </div>
       </div>
 
-      {/* Related */}
-      {related.length > 0 && (
-        <div className="border-t border-[rgba(244,214,164,0.3)] pt-20">
-          <ProductShelf
-            title="You May Also Love"
-            label="Recommended"
-            products={related}
-          />
-        </div>
-      )}
+      {related.length > 0 ? (
+        <ProductShelf
+          title="You may also love"
+          label="Recommended"
+          products={related}
+          className="border-t border-gold/10 py-24 md:py-36"
+        />
+      ) : null}
 
-      {/* Auth dialog */}
       <AuthDialog
         open={authOpen}
         onOpenChange={setAuthOpen}
         defaultMode="login"
-        onSuccess={(u) => {
+        onSuccess={() => {
           setIsLoggedIn(true);
           setAuthOpen(false);
         }}

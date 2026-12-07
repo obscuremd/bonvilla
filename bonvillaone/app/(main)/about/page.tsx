@@ -1,181 +1,171 @@
-import Image from "next/image";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { CatalogueHero } from "@/components/localComponents/Catalogue";
+import Arrow from "@/components/motion/Arrow";
+import Counter from "@/components/motion/Counter";
+import ParallaxImage from "@/components/motion/ParallaxImage";
+import Reveal from "@/components/motion/Reveal";
+import Roll from "@/components/motion/Roll";
+import ScrubText from "@/components/motion/ScrubText";
+import { Closing } from "@/screens/HomeScreen/HomeCard";
+import { IMAGERY } from "@/lib/imagery";
 import { blockValue, getSitePage } from "@/lib/queries";
 
 // Render on every request so CMS edits show up immediately.
 export const dynamic = "force-dynamic";
 
-function block(
-  content: Parameters<typeof blockValue>[0],
-  key: string,
-  fallback: string,
-) {
-  return blockValue(content, key) ?? fallback;
-}
+export const metadata: Metadata = {
+  title: "Our story — Bonvilla",
+  description: "Why Bonvilla exists, and how every piece is made.",
+};
+
+const STATS = [
+  { val: "12k+", label: "Women in our community" },
+  { val: "98%", label: "Would recommend us" },
+  { val: "2,400+", label: "Styles designed" },
+  { val: "2021", label: "Founded" },
+];
+
+const VALUES = [
+  {
+    title: "Performance first",
+    body: "Every design decision starts with how it performs. Does it hold its shape? Does it move with you? Does it last?",
+  },
+  {
+    title: "Designed for real women",
+    body: "We design for every body type, not the sample size. Our fit is tested on a diverse team before anything reaches you.",
+  },
+  {
+    title: "Sustainable craft",
+    body: "We use recycled fibres wherever possible and work only with factories that meet our ethical production standards.",
+  },
+  {
+    title: "Community at heart",
+    body: "Every review, every tag and every message from our community shapes what we build next.",
+  },
+];
 
 export default async function AboutPage() {
   const content = await getSitePage("about");
+  const block = (key: string, fallback: string) => blockValue(content, key) ?? fallback;
 
-  const headline = block(content, "about_headline", "We Exist to Elevate.");
+  // CMS (page "about"): about_headline, about_body, about_image, about_mission
+  const headline = block("about_headline", "We exist to elevate.");
   const body = block(
-    content,
     "about_body",
-    `Bonvilla was born from a simple frustration — gymwear that looked beautiful but fell apart the moment you actually trained in it.\n\nWe set out to change that. Every piece we make starts with performance: 4-way stretch, squat-proof fabrics, seam placement that doesn't dig. Then we layer in the aesthetic — because you shouldn't have to choose.\n\nWe design for the woman who shows up. Whether that's 5am in a gym that's too cold, a yoga class at midday, or a walk that turns into a run. She deserves gear that moves with her.`,
+    `Bonvilla was born from a simple frustration: gymwear that looked beautiful but fell apart the moment you actually trained in it.\n\nWe set out to change that. Every piece we make starts with performance: four-way stretch, squat-proof fabrics, seams placed where they don't dig. Then we layer in the aesthetic, because you shouldn't have to choose.\n\nWe design for the woman who shows up. Whether that's 5am in a gym that's too cold, a yoga class at midday, or a walk that turns into a run, she deserves gear that moves with her.`,
   );
-  const heroImage = block(
-    content,
-    "about_image",
-    "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=1200&auto=format&fit=crop&q=85",
-  );
-  const mission = block(
-    content,
-    "about_mission",
-    "To make women feel unstoppable — in the gym and beyond.",
-  );
-
-  const values = [
-    {
-      title: "Performance First",
-      body: "Every design decision starts with how it performs. Does it hold its shape? Does it move with you? Does it last?",
-    },
-    {
-      title: "Designed for Real Women",
-      body: "We design for every body type — not the sample size. Our fit is tested on a diverse team before anything reaches you.",
-    },
-    {
-      title: "Sustainable Craft",
-      body: "We use recycled fibres wherever possible and work exclusively with factories that meet our ethical production standards.",
-    },
-    {
-      title: "Community at Heart",
-      body: "Our community of over 12,000 women is the reason we exist. Every review, every tag, every message shapes what we build next.",
-    },
-  ];
+  const image = block("about_image", IMAGERY.studio);
+  const mission = block("about_mission", "To make women feel unstoppable, in the gym and beyond.");
+  const paragraphs = body.split(/\n\s*\n/).filter(Boolean);
 
   return (
-    <div className="space-y-24 md:space-y-32">
-      {/* Hero */}
-      <section className="relative w-full min-h-[60vh] rounded-3xl overflow-hidden flex items-end shadow-2xl shadow-[--color-crimson]/12">
-        <Image
-          src={heroImage}
-          alt="About Bonvilla"
-          fill
-          className="object-cover object-center"
-          priority
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[--color-crimson]/70 via-[--color-crimson]/20 to-transparent" />
-        <div className="relative z-10 p-8 md:p-16 max-w-2xl space-y-4">
-          <span className="section-label text-[--color-gold]/70">
-            Our Story
-          </span>
-          <h1 className="font-display text-5xl md:text-7xl font-bold text-white leading-[0.92]">
-            {headline}
-          </h1>
-        </div>
-      </section>
+    <>
+      <CatalogueHero title={headline} eyebrow="Our story" images={[image]} />
 
       {/* Mission */}
-      <section className="max-w-3xl mx-auto text-center space-y-6">
-        <span className="section-label justify-center">Our Mission</span>
-        <blockquote className="font-display text-3xl md:text-4xl font-bold text-[--color-crimson] leading-tight">
-          &ldquo;{mission}&rdquo;
-        </blockquote>
-        <div className="divider-gold max-w-xs mx-auto" />
+      <section data-theme="light" className="relative overflow-hidden py-24 md:py-40">
+        <div className="gutter label-sm flex justify-between opacity-60">
+          <span>Our mission</span>
+          <span>( 01 )</span>
+        </div>
+        <span
+          aria-hidden
+          className="script mx-auto mt-10 block h-[0.45em] text-center text-[150px] leading-[0.9] opacity-80"
+        >
+          &ldquo;
+        </span>
+        <ScrubText
+          as="blockquote"
+          className="display gutter mx-auto max-w-[18ch] text-center text-[clamp(42px,6vw,100px)] leading-[0.98]"
+        >
+          {mission}
+        </ScrubText>
       </section>
 
-      {/* Body copy */}
-      <section className="grid md:grid-cols-2 gap-12 items-center">
-        <div className="space-y-5">
-          <span className="section-label">Who We Are</span>
-          <div className="space-y-4">
-            {body
-              .split("\n\n")
-              .filter(Boolean)
-              .map((para, i) => (
-                <p
-                  key={i}
-                  className="font-body text-base text-[--color-slate]/70 leading-relaxed"
-                >
-                  {para}
-                </p>
-              ))}
+      {/* Who we are */}
+      <section data-theme="dark" className="gutter py-24 md:py-40">
+        <div className="grid gap-14 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <div className="md:sticky md:top-[calc(var(--header-h)+2rem)]">
+              <p className="label-sm opacity-60">Who we are</p>
+              <div className="card-frame mt-8 p-[5px]">
+                <ParallaxImage
+                  src={IMAGERY.core}
+                  alt="Bonvilla in training"
+                  sizes="(min-width: 768px) 40vw, 100vw"
+                  className="aspect-[4/5] rounded-[7px]"
+                />
+              </div>
+            </div>
           </div>
-          <Link href="/shop">
-            <button className="btn-primary mt-4">Shop the Collection</button>
-          </Link>
+          <Reveal className="space-y-6 md:col-span-6 md:col-start-7 md:pt-24">
+            {paragraphs.map((para, i) => (
+              <p
+                key={i}
+                data-reveal
+                className={
+                  i === 0
+                    ? "display text-[clamp(30px,3vw,46px)] leading-[1.08]"
+                    : "para indent-first text-[15px] opacity-80 md:text-[16px]"
+                }
+              >
+                {para}
+              </p>
+            ))}
+            <div data-reveal className="flex items-end justify-between gap-6 pt-6">
+              <span className="script text-[64px] leading-none md:text-[80px]">Bonvilla</span>
+              <Link href="/shop" className="btn-pill">
+                <Roll>Shop the collection</Roll>
+                <Arrow />
+              </Link>
+            </div>
+          </Reveal>
         </div>
 
-        {/* Stats */}
-        <div className="grid grid-cols-2 gap-4">
-          {[
-            { val: "12k+", label: "Women in our community" },
-            { val: "98%", label: "Would recommend us" },
-            { val: "2,400+", label: "Styles designed" },
-            { val: "2021", label: "Founded" },
-          ].map(({ val, label }) => (
+        {/* Numbers */}
+        <Reveal className="mt-24 grid grid-cols-2 border-t border-gold/10 md:mt-40 md:grid-cols-4">
+          {STATS.map(({ val, label }, i) => (
             <div
               key={label}
-              className="surface-cream rounded-2xl p-6 space-y-2"
+              data-reveal
+              className={`space-y-3 border-gold/10 py-10 md:px-8 md:first:pl-0 ${i % 2 === 0 ? "border-r pr-6" : "pl-6"} md:border-r md:last:border-r-0`}
             >
-              <p className="font-display text-4xl font-bold text-[--color-crimson]">
-                {val}
-              </p>
-              <p className="font-body text-xs text-[--color-slate]/55 uppercase tracking-widest">
-                {label}
-              </p>
+              <Counter value={val} className="display block text-[clamp(56px,6vw,96px)] leading-none" />
+              <p className="label-sm opacity-60">{label}</p>
             </div>
           ))}
-        </div>
+        </Reveal>
       </section>
 
       {/* Values */}
-      <section className="space-y-8">
-        <div className="text-center space-y-2">
-          <span className="section-label justify-center">
-            What We Stand For
-          </span>
-          <h2 className="font-display text-3xl md:text-4xl font-bold">
-            Our Values
-          </h2>
+      <section data-theme="light" className="gutter py-24 md:py-40">
+        <div className="mb-14 flex items-end justify-between gap-6 md:mb-20">
+          <h2 className="display text-[clamp(52px,7vw,120px)]">What we stand for</h2>
+          <span className="label-sm hidden opacity-60 md:block">( 02 )</span>
         </div>
-        <div className="divider-gold" />
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {values.map(({ title, body: vBody }, i) => (
-            <div key={title} className="surface-card p-6 space-y-3 card-lift">
-              <div className="w-8 h-8 rounded-full bg-[--color-crimson]/8 flex items-center justify-center">
-                <span className="font-display text-sm font-bold text-[--color-crimson]">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-              </div>
-              <p className="font-body font-bold text-sm text-[--color-crimson]">
+        <Reveal as="ol" className="border-t border-ink/15">
+          {VALUES.map(({ title, body: text }, i) => (
+            <li
+              key={title}
+              data-reveal
+              className="grid gap-4 border-b border-ink/15 py-8 md:grid-cols-12 md:items-baseline md:py-10"
+            >
+              <span className="label-sm tabular-nums opacity-50 md:col-span-1">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <h3 className="display text-[clamp(34px,3.4vw,56px)] leading-none md:col-span-5">
                 {title}
+              </h3>
+              <p className="para max-w-[46ch] text-[15px] opacity-75 md:col-span-5 md:col-start-8">
+                {text}
               </p>
-              <p className="font-body text-sm text-[--color-slate]/60 leading-relaxed">
-                {vBody}
-              </p>
-            </div>
+            </li>
           ))}
-        </div>
+        </Reveal>
       </section>
 
-      {/* CTA */}
-      <section className="relative overflow-hidden bg-[--color-crimson] rounded-3xl px-8 md:px-20 py-16 text-center space-y-6">
-        <div className="pointer-events-none absolute top-[-20%] right-[-5%] w-[400px] h-[400px] rounded-full bg-[--color-gold]/10 blur-[80px]" />
-        <div className="relative z-10 space-y-4 max-w-lg mx-auto">
-          <span className="font-body text-[10px] tracking-[0.4em] uppercase text-[--color-gold]/60">
-            Ready to Move?
-          </span>
-          <h2 className="font-display text-4xl md:text-5xl font-bold text-white">
-            Shop the Collection
-          </h2>
-          <p className="font-body text-sm text-white/60">
-            Over 2,400 styles waiting for you. Free returns, always.
-          </p>
-          <Link href="/shop">
-            <button className="btn-gold mt-4">Explore Now</button>
-          </Link>
-        </div>
-      </section>
-    </div>
+      <Closing />
+    </>
   );
 }
